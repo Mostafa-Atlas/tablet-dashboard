@@ -94,3 +94,14 @@ test('Drift clock preferences save locally and leave scheduling values in 24-hou
     ['8:15 AM', '8:00 PM']
   );
 });
+
+test('the tablet and admin are the only modes and Connections keeps both data sources', async t => {
+  const dashboard = await openDashboard(t, 'tablet', '2026-12-09T10:00:00Z', { display: { showTimers: false } });
+  const links = dashboard.window.document.querySelectorAll('#mode-nav a');
+  assert.deepEqual(Array.from(links, link => link.dataset.mode), ['dashboard', 'admin']);
+  assert.equal(dashboard.query('.feature-row'), null);
+  await dashboard.navigate('connections');
+  assert.equal(dashboard.query('#mode-nav [aria-current]').dataset.mode, 'admin');
+  assert.match(dashboard.query('#work-view').textContent, /Calendar feed/);
+  assert.match(dashboard.query('#work-view').textContent, /PC agent/);
+});

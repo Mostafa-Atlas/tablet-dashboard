@@ -14,7 +14,7 @@
   <div id="setup-card" class="auth-card">
     <a class="brand" href="/classic"><span class="brand-mark" aria-hidden="true"></span>Tablet dashboard</a>
     <h1>Create an admin account</h1>
-    <p class="hint">Use this account to manage your display and connect voice.</p>
+    <p class="hint">Use this account to manage your display.</p>
     <label for="setup-user">Username</label><input id="setup-user" placeholder="Choose a username" autocomplete="username" />
     <label for="setup-pass">Password (at least 6 characters)</label><input id="setup-pass" type="password" autocomplete="new-password" />
     <label for="setup-pass2">Repeat password</label><input id="setup-pass2" type="password" autocomplete="new-password" />
@@ -50,7 +50,7 @@
   </header>
   <div class="shell admin-layout">
     <nav class="toc" aria-label="Admin sections">
-      <a href="#sec-todos">Tasks</a><a href="#sec-timers">Timers</a><a href="#sec-note">Pinned note</a><a href="#sec-routines">Routines</a><a href="#sec-display">Display</a><a href="#sec-voice">ChatGPT voice</a><a href="#sec-cal">Calendar</a><a href="#sec-time">Clock</a><a href="#sec-sound">Alarm sound</a><a href="#sec-data">Backup</a>
+      <a href="#sec-todos">Tasks</a><a href="#sec-timers">Timers</a><a href="#sec-note">Pinned note</a><a href="#sec-routines">Routines</a><a href="#sec-display">Display</a><a href="#sec-cal">Calendar</a><a href="#sec-time">Clock</a><a href="#sec-sound">Alarm sound</a><a href="#sec-data">Backup</a>
     </nav>
     <main class="admin-content">
       <h1>Dashboard settings</h1>
@@ -163,20 +163,6 @@
           <div class="field"><label for="quiet-end">Until</label><input id="quiet-end" type="time" value="07:00" /></div></div>
         <div class="row"><div class="field"><label for="empty-msg">Empty to-do message</label><input id="empty-msg" type="text" maxlength="120" placeholder="You have nothing to do now, sir" /></div></div>
         <button id="display-save">Save display settings</button>
-      </section>
-
-      <section class="card" data-column="left" id="sec-voice">
-        <h2>ChatGPT voice</h2>
-        <p class="hint">Enable the wake phrase in the ChatGPT tab. Say “ChatGPT” to slide into that view, then wait for the official app to start listening before asking your question.</p>
-        <details class="howto">
-          <summary>Android setup</summary>
-          <p>Use the Android dashboard launcher or Fully Kiosk PLUS for automatic app launch. In ChatGPT, turn on <strong>Settings → Voice → Start with Voice</strong>. Use <strong>Share → Tablet Dashboard</strong> on a generated image to display it in the launcher’s Visuals panel.</p>
-        </details>
-        <details class="howto">
-          <summary>iPad setup</summary>
-          <p>Create a shortcut named <strong>Dashboard Voice</strong> that opens the dashboard URL ending in <code>#chatgpt</code>, then runs ChatGPT’s <strong>Start voice conversation</strong> action. Assign “ChatGPT” to it in <strong>Settings → Accessibility → Vocal Shortcuts</strong>.</p>
-        </details>
-        <div class="row"><a class="control control-quiet" href="/#chatgpt">Open ChatGPT tab</a></div>
       </section>
 
       <section class="card" data-column="right" id="sec-data">

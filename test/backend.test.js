@@ -1,6 +1,5 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
 const fsp=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
@@ -29,38 +28,6 @@ async function fixture(t,{initial,files,fetchImpl,env={}}={}) {
  return {dir,url,request,async login(){const r=await request('/api/login','POST',{user:'owner',pass:'test-password'});token=r.body.token;return r},async setup(){const r=await request('/api/setup','POST',{user:'owner',pass:'test-password'});token=r.body.token;return r}};
 }
 
-test('the offline wake model is available without an account or API key', async t => {
- let downloads = 0;
- const f = await fixture(t, { fetchImpl: async url => {
-   assert.match(url, /vosk-model-small-en-us-0\.15\.tar\.gz$/);
-   downloads++;
-   return new Response('incomplete archive');
- } });
- const response = await fetch(f.url + '/voice-assets/wake-en-us-0.15.tar.gz');
- assert.equal(response.status, 502);
- assert.match((await response.json()).error, /offline wake model/i);
- assert.equal(downloads, 1);
-});
-
-test('the offline model shares an in-flight download and rejects incomplete files without poisoning retries', async t => {
- const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dashboard-wake-'));
- t.after(() => fsp.rm(dir, { recursive: true, force: true }));
- let calls = 0;
- const serve = require('../lib/wake-model').serveWakeModel(dir, async () => {
-   calls++;
-   return new Response('partial archive');
- });
- const load = async () => {
-   let status;
-   await serve({}, { status(code) { status = code; return this; }, json() {} });
-   return status;
- };
- assert.deepEqual(await Promise.all([load(), load()]), [502, 502]);
- assert.equal(calls, 1);
- assert.equal(await load(), 502);
- assert.equal(calls, 2);
- assert.deepEqual(await fsp.readdir(dir), []);
-});
 test('corrupt primary recovers backup without overwriting accounts',async t=>{
  const backup={users:[{user:'saved',salt:'salt',hash:'hash'}],todos:[],timers:[],pc:{},weather:{}};
  const f=await fixture(t,{files:{'db.json':'broken','db.json.bak':JSON.stringify(backup)}});
@@ -438,4 +405,22 @@ test('Drift can edit an existing timer to the next clock time and persist a read
   const timer = (await f.request('/api/timers')).body.find(t => t.id === created.body.id);
   assert.equal(timer.targetAt, null);
   assert.equal(timer.durationSec, 300);
+});
+
+test('Drift and classic pages serve their local scripts and styles', async t => {
+ const { url } = await fixture(t);
+ const assets = new Set();
+ for (const route of ['/', '/admin', '/classic', '/classic/admin']) {
+  const response = await fetch(url + route);
+  assert.equal(response.status, 200, route);
+  const html = await response.text();
+  for (const [, asset] of html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)) assets.add(asset);
+ }
+ assert.ok(assets.has('/js/drift.js') && assets.has('/js/kiosk.js'));
+ for (const asset of assets) {
+  const response = await fetch(url + asset);
+  assert.equal(response.status, 200, asset);
+  assert.match(response.headers.get('content-type'), asset.endsWith('.js') ? /javascript/ : /css/, asset);
+  await response.arrayBuffer();
+ }
 });

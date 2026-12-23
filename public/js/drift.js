@@ -92,7 +92,7 @@ function closeMenu() {
 function updateDim() {
   const s = state.settings,now = clock(wallDate(DashboardTime.now()));
   const quiet = s.from<s.until ? now>=s.from&&now<s.until : s.from!==s.until&&(now>=s.from||now<s.until);
-  document.body.classList.toggle('dimmed',['tablet','chatgpt'].includes(route())&&s.quiet&&quiet);
+  document.body.classList.toggle('dimmed',route()==='tablet'&&s.quiet&&quiet);
 }
 function updateWorkspaceStatus() {
   const status=$('#workspace-status'),text=!connected?'Reconnecting…':account?.loggedIn?'Admin signed in':'Live workspace';
@@ -104,11 +104,11 @@ function updateTelemetry() {
 }
 function render() {
   needsPaint=false;
-  const id = route(),chat = id==='chatgpt',admin = !chat&&id!=='tablet';
+  const id = route(),admin = id!=='tablet';
   if (admin) lastAdmin = workspaceSection() || id;
   document.body.classList.toggle('tablet-view',!admin);
   $('#crumb').textContent = pages[id][0];
-  const mode = admin?'admin':chat?'chatgpt':'dashboard';
+  const mode = admin?'admin':'dashboard';
   $('[data-mode="admin"]').href = '#'+lastAdmin;
   for (const a of $$('#mode-nav a')) {
     if (a.dataset.mode===mode) a.setAttribute('aria-current','page');
@@ -121,18 +121,14 @@ function render() {
     a.title=label;
   });
   const view=$('#work-view');
-  const voiceHelpOpen=$('#voice-help')?.open;
   const noteDraft=id==='workspace' && dirtyForm?.isConnected && dirtyForm.dataset.form==='note' ? dirtyForm : null;
-  view.hidden=chat;
   // Child panels are rebuilt on a model update. Only enter on navigation.
   const populated=Object.keys(apiState).length>0;
   view.classList.toggle('view-arrival',populated && view.dataset.route!==id);
   if (populated) view.dataset.route=id;
-  view.innerHTML=chat?'':content(id);
+  view.innerHTML=content(id);
   if (noteDraft) view.querySelector('form[data-form="note"]').replaceWith(noteDraft);
-  if (voiceHelpOpen && id==='connections') $('#voice-help').open=true;
   previousTimerStatuses=timerStatuses();
-  $('#chatgpt-panel').hidden=!chat;
   $$('[data-glyph]').forEach(el => { el.innerHTML=ic(el.dataset.glyph); });
   document.title='Drift · '+pages[id][0];
   updateDim();
@@ -560,34 +556,6 @@ $('#modal').addEventListener('close',()=>{
   if (needsPaint) repaint();
 });
 $('#modal').addEventListener('cancel',e=>{ if (busy) e.preventDefault(); });
-function openChatPanel() {
-  if (route()==='chatgpt'&&!$('#chatgpt-panel').hidden) return Promise.resolve(true);
-  return new Promise(resolve=>{
-    window.addEventListener('hashchange',async ()=>{
-      await viewMotion?.finished.catch(()=>{});
-      resolve(route()==='chatgpt'&&!$('#chatgpt-panel').hidden);
-    },{once:true});
-    location.hash='chatgpt';
-  });
-}
-let swipe;
-$('#content').addEventListener('touchstart',e=>{
-  swipe=null;
-  if (e.touches.length!==1 || e.target.closest('button,a,input,textarea,select,pre,.chat-reader')) return;
-  const touch=e.touches[0];
-  swipe={id:touch.identifier,x:touch.clientX,y:touch.clientY};
-},{passive:true});
-$('#content').addEventListener('touchcancel',()=>{ swipe=null; },{passive:true});
-$('#content').addEventListener('touchend',e=>{
-  if (!swipe) return;
-  const touch=Array.from(e.changedTouches).find(t=>t.identifier===swipe.id);
-  if (!touch) return;
-  const dx=touch.clientX-swipe.x,dy=touch.clientY-swipe.y;
-  swipe=null;
-  if (Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5) return;
-  if (dx<0&&route()==='tablet') openChatPanel();
-  if (dx>0&&route()==='chatgpt') location.hash='tablet';
-},{passive:true});
 $('.skip').addEventListener('click',e=>{e.preventDefault();$('#content').focus();});
 $('#navigation').addEventListener('click',e=>{if(e.target.closest('a'))closeMenu();});
 $('#content').addEventListener('click',focusCurrentWorkspaceLink);
@@ -629,12 +597,9 @@ document.addEventListener('keydown',e=>{
   }
 });
 async function checkAdminRoute() {
-  if (!['tablet','chatgpt'].includes(route())) await authorize();
+  if (route()!=='tablet') await authorize();
 }
-let viewMotion;
 window.addEventListener('hashchange',()=>{
-  const wasChat=!$('#chatgpt-panel').hidden;
-  const willChat=route()==='chatgpt';
   const content=$('#content');
   if ($('#modal').open) $('#modal').close();
   closeMenu();
@@ -645,21 +610,6 @@ window.addEventListener('hashchange',()=>{
   }
   dirtyForm=null;
   render();
-  viewMotion?.cancel();
-  viewMotion=null;
-  content.style.removeProperty('overflow-x');
-  if (wasChat!==willChat&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const panel=$(willChat?'#chatgpt-panel':'#work-view');
-    viewMotion=panel.animate?.([{transform:'translateX('+(willChat?'16%':'-16%')+')',opacity:.65},{transform:'none',opacity:1}],
-      {duration:240,easing:'ease-out'});
-    if (viewMotion) {
-      content.style.overflowX='clip';
-      const motion=viewMotion;
-      motion.finished.catch(()=>{}).then(()=>{
-        if (viewMotion===motion) content.style.removeProperty('overflow-x');
-      });
-    }
-  }
   if (route()==='workspace') focusWorkspaceSection();
   else {
     window.scrollTo(0,0);
@@ -714,7 +664,6 @@ setInterval(()=>{
   updateDim();
 },1000);
 
-$('#chat-wave').innerHTML=waveMarkup;
 updateModel();
 render();
 if (workspaceSection()) {
@@ -726,4 +675,4 @@ if (workspaceSection()) {
 }
 document.fonts.ready.then(drawHorizon);
 const sync=DriftBackend.subscribe(receive,live=>{ connected=live; updateWorkspaceStatus(); });
-getAccount().then(checkAdminRoute).catch(()=>{ if (!['tablet','chatgpt'].includes(route())) notice('Could not reach the dashboard server.'); });
+getAccount().then(checkAdminRoute).catch(()=>{ if (route()!=='tablet') notice('Could not reach the dashboard server.'); });

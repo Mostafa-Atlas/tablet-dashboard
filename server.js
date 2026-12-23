@@ -8,10 +8,8 @@ const ics = require('./lib/ics');
 const { createStore } = require('./lib/storage');
 const time = require('./lib/time');
 const features = require('./lib/features');
-const { serveWakeModel } = require('./lib/wake-model');
-const { createLiveVoice } = require('./lib/live-voice');
 
-function createDashboard({ dataDir, fetchImpl = fetch, background = false, pcAllowIp = process.env.PC_ALLOW_IP || '192.168.50.2', liveVoice } = {}) {
+function createDashboard({ dataDir, fetchImpl = fetch, background = false, pcAllowIp = process.env.PC_ALLOW_IP || '192.168.50.2' } = {}) {
 
 // ---- Config ----
 const TIME_ZONE = process.env.APP_TIMEZONE || 'Africa/Cairo';
@@ -199,18 +197,6 @@ function adminAuth(req, res, next) {
   return res.status(401).json({ error: 'Login required' });
 }
 
-const voice = createLiveVoice({
-  app, dataDir: DATA_DIR, validToken,
-  options: liveVoice?.options || {
-    binary: process.env.DRIFT_CHATGPT_BINARY,
-    browserPath: process.env.DRIFT_VOICE_BROWSER,
-    sandboxPath: process.env.DRIFT_VOICE_SANDBOX,
-    profile: process.env.DRIFT_CHATGPT_PROFILE
-  },
-  createApp: liveVoice?.createApp,
-  createMedia: liveVoice?.createMedia
-});
-
 // ---- Static ----
 app.get(['/', '/index.html', '/admin', '/admin.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'drift.html'));
@@ -220,12 +206,6 @@ app.get(['/classic', '/classic/admin'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', page));
 });
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/voice-assets/vosk.js', (req, res) => res.sendFile(require.resolve('vosk-browser')));
-app.get('/voice-assets/wake-en-us-0.15.tar.gz', serveWakeModel(DATA_DIR, fetchImpl));
-app.get('/voice-assets/markdown-it.js', (req, res) => {
-  res.sendFile(path.join(path.dirname(require.resolve('markdown-it')), 'browser', 'markdown-it.umd.min.js'));
-});
-
 // ---- First-boot setup + login / logout / me ----
 app.post('/api/setup', mutation(async (req, res) => {
   if (!needsSetup()) return res.status(403).json({ error: 'Admin already exists' });
@@ -821,15 +801,14 @@ function startBackground() {
   every(refreshCalendar, 10 * 60000);
   every(() => { for (const res of sseClients) res.write(': heartbeat\n\n'); }, 25000);
 }
-function stopBackground() { for (const timer of intervals.splice(0)) clearInterval(timer); for (const res of sseClients) res.end(); sseClients.clear(); voice.close(); }
+function stopBackground() { for (const timer of intervals.splice(0)) clearInterval(timer); for (const res of sseClients) res.end(); sseClients.clear(); }
 if (background) startBackground();
-return { app, ready, startBackground, stopBackground, attachVoice: voice.attach };
+return { app, ready, startBackground, stopBackground };
 }
 module.exports = { createDashboard };
 if (require.main === module) {
   const dashboard = createDashboard({ background: true });
   dashboard.ready.then(() => {
-    const listener = dashboard.app.listen(process.env.PORT || 1200, '0.0.0.0', () => console.log('tablet-dashboard listening on port ' + (process.env.PORT || 1200)));
-    dashboard.attachVoice(listener);
+    dashboard.app.listen(process.env.PORT || 1200, '0.0.0.0', () => console.log('tablet-dashboard listening on port ' + (process.env.PORT || 1200)));
   }).catch(e => { console.error(e.message); process.exitCode = 1; dashboard.stopBackground(); });
 }

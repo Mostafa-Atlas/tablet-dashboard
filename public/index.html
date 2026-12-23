@@ -12,10 +12,6 @@
   <header id="topbar">
     <a class="brand" href="/classic" aria-label="Tablet dashboard"><span class="brand-mark" aria-hidden="true"></span>Tablet dashboard</a>
     <div class="top-actions">
-      <div id="display-tabs" class="display-tabs" role="tablist" aria-label="Display views">
-        <button id="dashboard-tab" type="button" role="tab" aria-selected="true" aria-controls="dashboard-panel">Dashboard</button>
-        <button id="chatgpt-tab" type="button" role="tab" aria-selected="false" aria-controls="chatgpt-panel" tabindex="-1">ChatGPT</button>
-      </div>
       <span id="server-state" role="status" class="pill">Connecting</span>
       <a class="control control-quiet" href="/classic/admin">Admin</a>
     </div>
@@ -27,7 +23,7 @@
   </div>
 
   <main id="display-deck" class="display-deck">
-    <section id="dashboard-panel" class="display-panel" role="tabpanel" aria-labelledby="dashboard-tab">
+    <section id="dashboard-panel" aria-label="Dashboard">
       <section class="overview" aria-label="Time and weather">
         <div class="date-time">
           <div id="date">—</div>
@@ -91,63 +87,10 @@
       </div>
     </section>
 
-    <section id="chatgpt-panel" class="display-panel chatgpt-panel" role="tabpanel" aria-labelledby="chatgpt-tab" hidden>
-      <section id="voice-card" class="card voice-card" aria-labelledby="voice-title">
-        <div class="voice-heading"><span class="voice-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><h2 id="voice-title">ChatGPT Voice</h2></div>
-        <p id="voice-status" role="status">Open ChatGPT and select Voice.</p>
-        <div class="voice-actions">
-          <a id="voice-open" class="control" href="https://chatgpt.com/" target="_blank" rel="noopener">Open ChatGPT</a>
-          <button id="voice-wake" class="control-quiet" type="button" aria-pressed="false" hidden>Enable wake phrase</button>
-          <a class="control control-quiet" href="/classic/admin#sec-voice">Voice setup</a>
-        </div>
-      </section>
-      <div class="chatgpt-content">
-        <section id="response-card" class="card response-card" aria-labelledby="response-title">
-          <div class="card-header">
-            <h2 id="response-title">Response</h2>
-            <div class="voice-actions">
-              <button id="response-paste" class="control-quiet" type="button">Paste response</button>
-              <button id="response-source-toggle" class="control-quiet" type="button" aria-pressed="false" hidden>Markdown source</button>
-              <button id="response-clear" class="control-quiet" type="button" hidden>Clear response</button>
-            </div>
-          </div>
-          <form id="response-form" class="response-form" hidden>
-            <label for="response-input">Markdown or plain text</label>
-            <textarea id="response-input" rows="5"></textarea>
-            <div class="voice-actions"><button type="submit">Show response</button><button id="response-cancel" class="control-quiet" type="button">Cancel</button></div>
-          </form>
-          <p id="response-empty" class="dim">Copy a reply from ChatGPT or share its text to Tablet Dashboard on Android.</p>
-          <div id="response-preview" class="response-body" hidden></div>
-          <pre id="response-source" hidden></pre>
-          <p id="response-status" class="sub dim" role="status" hidden></p>
-        </section>
-        <section class="card visual-card" aria-labelledby="visual-title">
-          <div class="card-header">
-            <h2 id="visual-title">Visuals</h2>
-            <div class="voice-actions">
-              <button id="visual-choose" class="control-quiet" type="button">Choose image</button>
-              <button id="visual-clear" class="control-quiet" type="button" hidden>Clear image</button>
-            </div>
-          </div>
-          <input id="visual-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
-          <div class="visual-stage">
-            <p id="visual-empty">Save a drawing or chart from ChatGPT, then open it here.</p>
-            <img id="visual-image" alt="Current visual" hidden />
-          </div>
-          <p id="visual-status" class="sub dim" role="status" hidden></p>
-        </section>
-      </div>
-    </section>
   </main>
 </div>
 <audio id="alarm-audio" src="/audio/alarm.mp3" preload="none" loop></audio>
 <script src="/js/common.js"></script>
-<script src="/js/display-tabs.js"></script>
-<script src="/js/offline-wake.js"></script>
-<script src="/js/visuals.js"></script>
-<script src="/voice-assets/markdown-it.js"></script>
-<script src="/js/response.js"></script>
-<script src="/js/voice.js"></script>
 <script src="/js/kiosk.js"></script>
 </body>
 </html>

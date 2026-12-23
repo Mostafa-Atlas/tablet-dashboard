@@ -13,25 +13,20 @@ const paths = {
   plug:'<path d="m8 13 5-5 4 4-5 5a3 3 0 0 1-4-4ZM14 7l3-3m1 7 3-3M9 16l-5 5M11 7l7 7"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   backup:'<path d="M4 5h16v14H4zM4 10h16m-10 4h4"/>', menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
-  arrow:'<path d="M6 17 18 5M8 5h10v10"/>', right:'<path d="m9 6 6 6-6 6"/>', left:'<path d="m15 6-6 6 6 6"/>',
-  back:'<path d="m10 5-7 7 7 7M4 12h17"/>', plus:'<path d="M12 5v14M5 12h14"/>',
+  right:'<path d="m9 6 6 6-6 6"/>', left:'<path d="m15 6-6 6 6 6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
   x:'<path d="m6 6 12 12M18 6 6 18"/>',check:'<path d="m4 12 5 5 11-11"/>',
   play:'<path d="m7 4 13 8-13 8z" fill="currentColor" stroke="none"/>',
   pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
   edit:'<path d="m4 16 12-12 4 4L8 20l-5 1zM13 7l4 4"/>', pin:'<path d="m15 3 6 6-3 1-4 5-1 3-7-7 3-1 5-4zM9 15l-6 6"/>',
-  mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/>',
   chip:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>',
   sound:'<path d="M4 9h4l5-5v16l-5-5H4zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   down:'<path d="m6 10 6 6 6-6"/>', download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
-  wave:'<path d="M2 14h3l3-7 4 12 4-15 3 10h3"/>',
-  reply:'<path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5"/>',
-  paste:'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1" fill="var(--surface)"/><path d="M9 12h6m-6 4h4"/>',
-  image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-4 4 4"/>',
   reset:'<path d="M4 4v6h6M4.6 9A8.2 8.2 0 1 1 5 16"/>'
 };
 const ic=(name,size=18)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';
-const pages={overview:['Overview','grid'],workspace:['Workspace','tasks'],appearance:['Display settings','screen'],connections:['Connections','plug'],clock:['Clock & sound','clock'],backup:['Backup','backup'],tablet:['Tablet display','tablet'],chatgpt:['ChatGPT','mic']};
+const pages={overview:['Overview','grid'],workspace:['Workspace','tasks'],appearance:['Display settings','screen'],connections:['Connections','plug'],clock:['Clock & sound','clock'],backup:['Backup','backup'],tablet:['Tablet display','tablet']};
 const workspaceSections={tasks:'Tasks',timers:'Timers',notes:'Pinned note',routines:'Routines'};
 const two=n=>String(n).padStart(2,'0');
 const dayKey=d=>d.toISOString().slice(0,10);
@@ -72,7 +67,7 @@ let modalReturn=null, submitModal=null, noticeTimer;
 const oldAdminLinks={
   'sec-todos':'tasks','sec-note':'notes','sec-routines':'routines','sec-timers':'timers',
   'sec-timer-list':'timers','sec-sound':'clock','sec-time':'clock','sec-cal':'connections',
-  'sec-display':'appearance','sec-voice':'connections','sec-data':'backup'
+  'sec-display':'appearance','sec-data':'backup'
 };
 const routeTarget=()=>{
   const hash=location.hash.slice(1);
@@ -195,21 +190,6 @@ function paintLandscape(canvas){
 }
 function drawHorizon(){document.querySelectorAll('canvas[data-landscape]').forEach(paintLandscape);}
 document.addEventListener('drift-theme-change',drawHorizon);
-const waveMarkup=(()=>{
-  const lines=[];
-  for(let i=0;i<13;i++){
-    const points=[];
-    for(let x=0;x<=320;x+=2){
-      const u=x/320,spread=Math.sin(Math.PI*u)**.72;
-      const phase=(i-6)/6;
-      const y=32+spread*(Math.sin(u*13.3+phase*.85)*13+phase*13*Math.cos(u*7-.8)+5*Math.sin(u*21+phase));
-      points.push((x===0?'M':'L')+x+' '+y.toFixed(2));
-    }
-    lines.push('<path d="'+points.join(' ')+'"/>');
-  }
-  return '<svg class="voice-wave" viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.15">'+lines.join('')+'</svg>';
-})();
-
 function nav(){
   const current=route();
   const link=id=>'<a href="#'+id+'" '+(id===current?'aria-current="page"':'')+'>'+ic(pages[id][1],17)+'<span>'+esc(pages[id][0])+'</span>'+(id==='workspace'?'<small aria-hidden="true">'+state.tasks.filter(t=>!isDone(t)).length+'</small>':'')+'</a>';
@@ -260,24 +240,15 @@ function appearance(){
 }
 function connections(){
   const calendar=state.calendar;
-  const voiceSetup=serverVoiceEnabled()?'Open the voice panel and select Start voice. Enable the wake phrase to start a conversation by speaking.':'Open ChatGPT in a new tab, select Voice, then start speaking.';
   const calendarStatus=calendar.error||(calendar.configured
     ? (DashboardTime.stale(calendar,20*60000)?'Calendar connected. Waiting for a fresh update.':'Your calendar is connected to the tablet timeline.')
     : 'Connect a private ICS calendar to the tablet timeline.');
-  return title('Connections')+'<div class="settings-grid"><div class="admin-stack">'+
+  return title('Connections')+'<div class="settings-grid">'+
     '<section class="card">'+head('calendar','Calendar feed')+'<p class="body-copy">'+esc(calendarStatus)+'</p>'+
     act('calendar-settings',calendar.configured?'Edit calendar feed':'Connect calendar',calendar.configured?'edit':'plus','btn')+'</section>'+
     '<section class="card">'+head('chip','PC agent')+
     '<p class="body-copy">The tablet shows CPU, GPU, memory and storage readings from your configured PC agent.</p></section>'+
-    '</div><section class="card">'+head('mic','ChatGPT Voice')+'<p class="body-copy">'+voiceSetup+'</p>'+voiceLink()+
-    '<details class="voice-help" id="voice-help"><summary id="voice-help-summary">Tablet voice setup</summary><p><strong>Android kiosk</strong> · Enable Start with Voice in the ChatGPT app. The dashboard launcher or Fully Kiosk can open the app from the panel.</p><p><strong>iPad</strong> · Create a shortcut named Dashboard Voice with the Start voice conversation action in ChatGPT.</p><p><strong>Wake phrase</strong> · Enable it in the ChatGPT panel on a supported device. Wake recognition runs on the tablet.</p></details></section></div>';
-}
-const serverVoiceEnabled=()=>typeof DriftServerVoice !== 'undefined' && DriftServerVoice.enabled();
-function voiceLink(){
-  if (serverVoiceEnabled()) {
-    return '<a class="btn" href="#chatgpt">Open voice panel '+ic('arrow',14)+'</a>';
-  }
-  return '<a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT '+ic('arrow',14)+'</a>';
+    '</div>';
 }
 function clockPage(){
   const now=displayNow();
@@ -369,71 +340,6 @@ function telemetry(){
     return '<div class="metric"><span>'+name+'</span><b>'+reading+'</b><svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">'+chart+'</svg><small>'+esc(caption)+'</small></div>';
   }).join('')+'</div></section>';
 }
-// Evening Crest uses the gallery's 360 × 210 drawing. Build its resting paths once.
-const eveningCrestArt = (() => {
-  const threads = [];
-  for (let row = 0; row < 13; row++) {
-    const k = 2 * row / 12 - 1;
-    const path = [];
-    for (let i = 0; i <= 72; i++) {
-      const u = i / 72;
-      const spread = Math.sin(Math.PI * u * .91) ** .72;
-      const ridge = 68 - 19*u + spread * (15.4*Math.sin(13.3*u + .85*k)
-        + 16*k*Math.cos(7*u - .8) + 6*Math.sin(21*u + k));
-      const x = 104 + 262*u;
-      const y = 30 + 1.43*ridge + 19*(1-u);
-      path.push((i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2));
-    }
-    threads.push(`<path d="${path.join(' ')}" stroke="url(#crest-ink)" stroke-width="${row % 4 === 0 ? 1.05 : .82}"/>`);
-  }
-  return `<div class="sunset" aria-hidden="true">
-    <svg class="sun-disc" viewBox="0 0 100 100" focusable="false">
-      <defs><linearGradient id="crest-sun" x1=".2" y1="0" x2=".7" y2="1">
-        <stop offset="0" stop-color="#f8e1b4"/><stop offset=".58" stop-color="#f0c7a6"/><stop offset="1" stop-color="#dca69a"/>
-      </linearGradient></defs>
-      <circle cx="50" cy="50" r="49.3" fill="url(#crest-sun)"/>
-      <path d="M-5 54a55.2 55.2 0 0 1 75-55m5 2a55 55 0 0 1 29 45" fill="none" stroke="#dec7b6" stroke-opacity=".40" stroke-width="1" vector-effect="non-scaling-stroke"/>
-      <circle cx="18.3" cy="5.4" r="1.35" fill="#e6c4ac" opacity=".62"/>
-      <path d="m16.5 2.5-2-3" stroke="#e6c4ac" stroke-width="1" opacity=".52"/>
-    </svg>
-    <svg class="threads" viewBox="0 0 360 210" preserveAspectRatio="none" focusable="false">
-      <defs><linearGradient id="crest-ink" gradientUnits="userSpaceOnUse" x1="104" y1="0" x2="366" y2="0">
-        <stop offset="0" stop-color="#9e91b8" stop-opacity="0"/>
-        <stop offset=".33" stop-color="#c0b1d7" stop-opacity=".25"/>
-        <stop offset=".72" stop-color="#d1c1e4" stop-opacity=".82"/>
-        <stop offset="1" stop-color="#bfb1d7" stop-opacity=".72"/>
-      </linearGradient></defs>
-      ${threads.join('')}
-    </svg>
-  </div>`;
-})();
-
-function voiceCard(){
-  const enabled=serverVoiceEnabled();
-  const copy=enabled?'Talk through ChatGPT on Latitude.':'Select Voice in ChatGPT to talk.';
-  const shortcut=enabled?'':'<a class="panel-shortcut" href="#chatgpt">View panel '+ic('right',14)+'</a>';
-  const actions = voiceLink() + shortcut;
-  // Keep the row's original intrinsic size across capability, text-size and wrap changes.
-  // These inert labels use the dashboard's own sizing rules and have no link destinations.
-  const footprint = document.createElement('template');
-  footprint.innerHTML = actions;
-  for (const label of footprint.content.children) {
-    label.removeAttribute('href');
-    label.removeAttribute('target');
-    label.removeAttribute('rel');
-  }
-  return `<section class="card voice crest-slot" aria-labelledby="crest-title">
-    <div class="crest">${eveningCrestArt}<div class="crest-content">
-      <span class="emblem" aria-hidden="true">${ic('mic',15)}</span>
-      <div class="copy"><h2 id="crest-title">ChatGPT Voice</h2><p>${copy}</p></div>
-      <div class="voice-shortcuts">${actions}</div>
-    </div></div>
-    <div class="crest-footprint" aria-hidden="true" inert>
-      <div class="signal-plot"></div>${head('mic','ChatGPT Voice')}<p>${copy}</p>
-      <div class="voice-shortcuts">${footprint.innerHTML}</div>
-    </div>
-  </section>`;
-}
 const dialStyle=d=>'--hour-angle:'+((d.getUTCHours()%12)*30+d.getUTCMinutes()/2)+'deg;--minute-angle:'+(d.getUTCMinutes()*6)+'deg';
 function tablet(){
   const s=state.settings,full=s.mode==='overview';
@@ -443,7 +349,7 @@ function tablet(){
   const focus=first&&s.timers?timerCard(first,'tablet'):'';
   const bottom=[s.tasks&&taskCard('tablet'),s.pc&&full&&telemetry()].filter(Boolean);
   const extras=[s.timers&&other.map(t=>timerCard(t,'tablet')).join(''),full&&state.note&&noteCard(false,true),full&&state.routines.map(r=>routineCard(r,true)).join('')].filter(Boolean);
-  return mast+'<div class="tablet-grid '+(s.size==='large'?'large':'')+'"><div class="feature-row '+(focus?'':'solo')+'">'+focus+voiceCard()+'</div>'+(s.calendar?agenda():'')+
+  return mast+'<div class="tablet-grid '+(s.size==='large'?'large':'')+'">'+(focus?'<div class="feature-row">'+focus+'</div>':'')+(s.calendar?agenda():'')+
     (bottom.length?'<div class="bottom-row '+(bottom.length===1?'solo':'')+'">'+bottom.join('')+'</div>':'')+
     (extras.length?'<div class="extras">'+extras.join('')+'</div>':'')+'</div>';
 }

@@ -143,35 +143,20 @@
 [data-theme="dark"] .card:not(.scenic),
 [data-theme="dark"] .summary { box-shadow: inset 0 1px 0 #ffffff04; }
 
-[data-theme="dark"] .voice {
-  background: linear-gradient(115deg, #302e49 0%, #3a324c 100%);
-  border-color: #534964;
-}
-
-[data-theme="dark"] .voice-wave { color: #b7a3de; }
-[data-theme="dark"] .voice p { color: #d2cce0; }
-[data-theme="dark"] .voice a:not(.panel-shortcut) { background: var(--accent); }
-[data-theme="dark"] .voice a:not(.panel-shortcut):hover { background: var(--accent-deep); }
-[data-theme="dark"] .voice .panel-shortcut { color: var(--accent-deep); }
-
 [data-theme="dark"] .timer-card,
 [data-theme="dark"] .preview-face { background: #282941; }
 [data-theme="dark"] .preset,
-[data-theme="dark"] .timer-card .icon,
-[data-theme="dark"] .chat-wake {
+[data-theme="dark"] .timer-card .icon {
   background: #2c2a45;
   border-color: #827c9e;
 }
-[data-theme="dark"] .timer-card .icon:hover,
-[data-theme="dark"] .chat-wake:hover { background: #47415e; }
+[data-theme="dark"] .timer-card .icon:hover { background: #47415e; }
 [data-theme="dark"] .timer-state { background: #232337d9; }
 
 [data-theme="dark"] .btn.primary,
-[data-theme="dark"] .voice a:not(.panel-shortcut),
 [data-theme="dark"] .day[aria-pressed=true],
 [data-theme="dark"] .day[aria-pressed=true] small,
 [data-theme="dark"] .check input:checked+span,
-[data-theme="dark"] #response-source-toggle[aria-pressed=true],
 [data-theme="dark"] #notice { color: var(--on-accent); }
 
 [data-theme="dark"] .metric:nth-child(even) svg,
@@ -185,17 +170,3 @@
 
 [data-theme="dark"] dialog { box-shadow: 0 22px 75px #05071080; }
 [data-theme="dark"] dialog::backdrop { background: #090b17ac; }
-
-[data-theme="dark"] .chat-voice-hero {
-  background: linear-gradient(105deg, #24273e 4%, #30314f 43%, #434061 78%, #5e4b69 100%);
-  box-shadow: inset 0 0 0 1px #49425d;
-}
-[data-theme="dark"] .chat-sun { background: linear-gradient(#f4dbb3, #d99b93); }
-[data-theme="dark"] #chat-wave .voice-wave { color: #b9abd8; }
-[data-theme="dark"] .visual-stage {
-  background-color: #191d2d;
-  background-image: radial-gradient(#404358 .7px, transparent .8px);
-  border-color: var(--control-line);
-}
-[data-theme="dark"] .chat-source,
-[data-theme="dark"] .chat-reader pre { background: #151827; }

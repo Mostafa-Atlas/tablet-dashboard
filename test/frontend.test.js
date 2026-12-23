@@ -3,11 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
-const markdownBundle = path.join(path.dirname(require.resolve('markdown-it')), 'browser', 'markdown-it.umd.min.js');
 const NOW = Date.parse('2026-10-27T10:00:00Z');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
 function reply(data, status = 200) { return { ok: status < 400, status, json: async () => data }; }
-async function page(kind, overrides = {}, beforeScripts) {
+async function page(kind, overrides = {}) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, '../public', kind === 'admin' ? 'admin.html' : 'index.html'), 'utf8'), { url: 'http://dashboard.test', runScripts: 'outside-only' });
   const w = dom.window; const intervals = []; const streams = []; let now = NOW;
   w.Date.now = () => now;
@@ -31,10 +30,9 @@ async function page(kind, overrides = {}, beforeScripts) {
     throw new Error('Unexpected request: ' + url);
   };
   w.localStorage.setItem('admin_token', 'test-token');
-  beforeScripts?.(w, snapshot);
   w.eval([...w.document.querySelectorAll('script[src]')].map(script => {
     const src = script.getAttribute('src');
-    return fs.readFileSync(src === '/voice-assets/markdown-it.js' ? markdownBundle : path.join(__dirname, '../public', src), 'utf8');
+    return fs.readFileSync(path.join(__dirname, '../public', src), 'utf8');
   }).join('\n'));
   await flush();
   const emit = async (name, data) => { for (const stream of streams) stream.listeners[name]?.({ data: JSON.stringify(data) }); await flush(); };
@@ -50,219 +48,6 @@ async function page(kind, overrides = {}, beforeScripts) {
   };
   return { w, dom, state, receiveSSE, poll: () => intervals.find(interval => interval.delay === 30000).fn(), $: id => w.document.getElementById(id), advance: async ms => { now += ms; for (const { fn } of [...intervals]) await fn(); await flush(); }, emit };
 }
-
-test('saying ChatGPT selects its tab and signals Android after releasing the mic', async t => {
-  const events = [];
-  let recognizer;
-  const p = await page('kiosk', {}, w => {
-    Object.defineProperty(w.document, 'hidden', { value: false });
-    w.isSecureContext = true;
-    w.localStorage.removeItem('admin_token');
-    w.SpeechRecognition = class {
-      get processLocally() { return this.local; }
-      set processLocally(value) { this.local = value; }
-      static async available(options) { assert.equal(options.processLocally, true); return 'available'; }
-      start() { recognizer = this; this.onstart(); }
-      abort() { events.push('released'); this.onend(); }
-    };
-  });
-  t.after(() => p.dom.window.close());
-  assert.equal(p.$('chatgpt-panel').hidden, true);
-  const port = { postMessage: signal => events.push(signal) };
-  p.w.dispatchEvent(new p.w.MessageEvent('message', { data: 'tablet-dashboard-voice', ports: [port] }));
-  await p.$('chatgpt-tab').onclick();
-  await p.$('voice-wake').onclick();
-  await p.$('dashboard-tab').onclick();
-  assert.equal(recognizer.processLocally, true);
-  const transcript = text => Object.assign([{ transcript: text }], { isFinal: true });
-  recognizer.onresult({ resultIndex: 0, results: [transcript('ChatGPT was helpful yesterday.')] });
-  assert.deepEqual(events, ['ready']);
-  recognizer.onresult({ resultIndex: 0, results: [transcript('Chat G P T.')] });
-  recognizer.onresult({ resultIndex: 0, results: [transcript('Hey ChatGPT')] });
-  await flush();
-  assert.deepEqual(events, ['ready', 'released', 'open-chatgpt']);
-  assert.equal(p.$('chatgpt-tab').getAttribute('aria-selected'), 'true');
-  assert.equal(p.$('dashboard-panel').hidden, true);
-  assert.equal(p.$('voice-wake').getAttribute('aria-pressed'), 'false');
-  assert.ok(p.state.requests.every(req => req.url === '/api/snapshot'));
-  port.onmessage({ data: 'opened' });
-  assert.match(p.$('voice-status').textContent, /enable the wake phrase/);
-});
-
-test('Fully Kiosk launch closes the offline wake microphone before opening ChatGPT', async t => {
-  const events = [];
-  let recognize;
-  const track = { stop: () => events.push('released') };
-  const p = await page('kiosk', {}, w => {
-    Object.defineProperty(w.document, 'hidden', { value: false });
-    w.isSecureContext = true;
-    w.fully = { startApplication: name => events.push(name) };
-    w.navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }) };
-    w.AudioContext = class {
-      sampleRate = 16000;
-      audioWorklet = { addModule: async () => {} };
-      async resume() {}
-      async close() {}
-      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
-    };
-    w.AudioWorkletNode = class {
-      port = { close() {} };
-      connect() {}
-      disconnect() {}
-    };
-    w.Vosk = { Model: class {
-      on(name, listener) { if (name === 'load') w.queueMicrotask(() => listener({ result: true })); }
-      terminate() {}
-      KaldiRecognizer = class {
-        on(name, callback) { recognize = callback; }
-        remove() {}
-      };
-    } };
-  });
-  t.after(() => p.dom.window.close());
-  await p.$('voice-wake').onclick();
-  await flush();
-  assert.equal(p.$('voice-wake').getAttribute('aria-pressed'), 'true');
-  recognize({ result: { text: 'hey chat g p t' } });
-  await flush();
-  assert.deepEqual(events, ['released', 'com.openai.chatgpt']);
-  assert.equal(p.$('voice-wake').getAttribute('aria-pressed'), 'false');
-});
-
-test('opening the ChatGPT tab slides the dashboard left and returning clears the selection', async t => {
-  const p = await page('kiosk', {}, w => { w.matchMedia = () => ({ matches: false }); });
-  t.after(() => p.dom.window.close());
-  const moving = p.$('chatgpt-tab').onclick();
-  assert.equal(p.$('display-deck').dataset.direction, 'forward');
-  assert.equal(p.$('dashboard-panel').dataset.motion, 'leave');
-  assert.equal(p.$('dashboard-panel').getAttribute('aria-hidden'), 'true');
-  assert.equal(p.$('chatgpt-panel').dataset.motion, 'enter');
-  assert.equal(p.w.location.hash, '#chatgpt');
-  p.$('chatgpt-panel').dispatchEvent(new p.w.Event('animationend'));
-  assert.equal(await moving, true);
-  assert.equal(p.$('dashboard-panel').hidden, true);
-  p.$('chatgpt-tab').dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-  assert.equal(p.$('display-deck').dataset.direction, 'back');
-  p.$('dashboard-panel').dispatchEvent(new p.w.Event('animationend'));
-  assert.equal(p.$('chatgpt-panel').hidden, true);
-  assert.equal(p.$('dashboard-tab').getAttribute('aria-selected'), 'true');
-  assert.equal(p.w.document.activeElement, p.$('dashboard-tab'));
-  assert.equal(p.w.location.hash, '');
-});
-
-test('swiping the dashboard opens ChatGPT and a shared visual appears there', async t => {
-  const p = await page('kiosk'); t.after(() => p.dom.window.close());
-  const swipe = (name, x) => Object.assign(new p.w.Event(name, { bubbles: true }), { pointerType: 'touch', pointerId: 1, isPrimary: true, clientX: x, clientY: 175 });
-  p.$('dashboard-panel').dispatchEvent(swipe('pointerdown', 245));
-  p.$('dashboard-panel').dispatchEvent(swipe('pointerup', 105));
-  assert.equal(p.$('chatgpt-panel').hidden, false);
-  await p.$('dashboard-tab').onclick();
-  const port = { postMessage() {} };
-  p.w.dispatchEvent(new p.w.MessageEvent('message', { data: 'tablet-dashboard-voice', ports: [port] }));
-  port.onmessage({ data: 'visual:https://example.invalid/image.png' });
-  assert.equal(p.$('visual-image').hidden, true);
-  const path = '/.tablet-visual/d9dabbb3-535d-4bd4-844b-b09949eb2784';
-  port.onmessage({ data: 'visual:' + path });
-  assert.equal(p.$('chatgpt-panel').hidden, false);
-  assert.equal(p.$('visual-image').getAttribute('src'), path);
-  assert.equal(p.$('visual-empty').hidden, true);
-  p.$('visual-clear').onclick();
-  assert.equal(p.$('visual-image').hidden, true);
-  assert.equal(p.$('visual-image').hasAttribute('src'), false);
-});
-
-test('a shared ChatGPT response opens the tab and renders Markdown alongside its exact source', async t => {
-  const p = await page('kiosk'); t.after(() => p.dom.window.close());
-  const port = { postMessage() {} };
-  p.w.dispatchEvent(new p.w.MessageEvent('message', { data: 'tablet-dashboard-voice', ports: [port] }));
-  const raw = '# Results\r\n\r\n- **Ready**\r\n\r\n| Stage | Count |\r\n| --- | --- |\r\n| Checks | 3 |\r\n\r\n```js\r\nconst ok = a < b;\r\n```\r\n';
-  port.onmessage({ data: 'response:' + raw });
-  assert.equal(p.$('chatgpt-panel').hidden, false);
-  assert.equal(p.$('response-preview').querySelector('h1').textContent, 'Results');
-  assert.equal(p.$('response-preview').querySelector('li strong').textContent, 'Ready');
-  assert.equal(p.$('response-preview').querySelector('tbody tr td:last-child').textContent, '3');
-  assert.equal(p.$('response-preview').querySelector('pre code').textContent, 'const ok = a < b;\n');
-  p.$('response-source-toggle').onclick();
-  assert.equal(p.$('response-preview').hidden, true);
-  assert.equal(p.$('response-source').hidden, false);
-  assert.equal(p.$('response-source').textContent, raw);
-  p.$('response-clear').onclick();
-  assert.equal(p.$('response-source').hidden, true);
-  assert.equal(p.$('response-preview').textContent, '');
-  assert.ok(p.state.requests.every(req => req.url === '/api/snapshot'));
-});
-
-test('manual paste renders Markdown with raw HTML inert and image references as links', async t => {
-  const p = await page('kiosk', {}, w => {
-    w.navigator.clipboard = { readText: () => Promise.reject(new Error('Clipboard permission denied')) };
-  });
-  t.after(() => p.dom.window.close());
-  await p.$('chatgpt-tab').onclick();
-  await p.$('response-paste').onclick();
-  assert.equal(p.$('response-form').hidden, false);
-  p.$('response-input').value = '<script>bad()</script>\n\n[Unsafe](javascript:bad)\n\n![Sample chart](https://example.com/chart.png)';
-  p.$('response-form').dispatchEvent(new p.w.Event('submit', { cancelable: true }));
-  assert.equal(p.$('response-form').hidden, true);
-  const preview = p.$('response-preview');
-  assert.equal(preview.querySelector('script, img, a[href^="javascript:"]'), null);
-  assert.match(preview.textContent, /<script>bad\(\)<\/script>/);
-  assert.equal(preview.querySelector('a').textContent, 'Sample chart');
-  assert.equal(preview.querySelector('a').getAttribute('rel'), 'noopener noreferrer');
-});
-
-test('a new shared response wins over an earlier pending clipboard read', async t => {
-  const clipboard = deferred();
-  const p = await page('kiosk', {}, w => { w.navigator.clipboard = { readText: () => clipboard.promise }; });
-  t.after(() => p.dom.window.close());
-  const port = { postMessage() {} };
-  p.w.dispatchEvent(new p.w.MessageEvent('message', { data: 'tablet-dashboard-voice', ports: [port] }));
-  const pending = p.$('response-paste').onclick();
-  port.onmessage({ data: 'response:**New reply**' });
-  clipboard.resolve('# Old reply');
-  await pending;
-  assert.equal(p.$('response-source').textContent, '**New reply**');
-  port.onmessage({ data: 'response-unavailable' });
-  assert.equal(p.$('response-source').textContent, '**New reply**');
-  assert.match(p.$('response-status').textContent, /Share up to/);
-});
-
-test('the visual tab opens saved images locally and releases the previous preview', async t => {
-  const revoked = [];
-  const p = await page('kiosk', {}, w => {
-    w.history.replaceState(null, '', '/#chatgpt');
-    w.URL.createObjectURL = file => `blob:${file.name}`;
-    w.URL.revokeObjectURL = url => revoked.push(url);
-  });
-  t.after(() => p.dom.window.close());
-  const picker = p.$('visual-file');
-  const choose = file => {
-    Object.defineProperty(picker, 'files', { configurable: true, value: [file] });
-    picker.onchange();
-  };
-  assert.equal(p.$('chatgpt-panel').hidden, false);
-  choose(new p.w.File(['chart'], 'chart.png', { type: 'image/png' }));
-  assert.equal(p.$('visual-image').src, 'blob:chart.png');
-  choose(new p.w.File(['svg'], 'untrusted.svg', { type: 'image/svg+xml' }));
-  assert.equal(p.$('visual-image').src, 'blob:chart.png');
-  choose(new p.w.File(['drawing'], 'drawing.jpeg', { type: 'image/jpeg' }));
-  p.$('visual-clear').onclick();
-  assert.deepEqual(revoked, ['blob:chart.png', 'blob:drawing.jpeg']);
-  assert.ok(p.state.requests.every(req => req.url === '/api/snapshot'));
-});
-
-test('iPad opens the installed Shortcut and ordinary browsers use ChatGPT.com', async t => {
-  const ipad = await page('kiosk', {}, w => {
-    Object.defineProperty(w.navigator, 'platform', { value: 'MacIntel' });
-    Object.defineProperty(w.navigator, 'maxTouchPoints', { value: 5 });
-  });
-  t.after(() => ipad.dom.window.close());
-  assert.equal(ipad.$('voice-open').href, 'shortcuts://run-shortcut?name=Dashboard%20Voice');
-  assert.equal(ipad.$('voice-wake').hidden, true);
-  const browser = await page('kiosk');
-  t.after(() => browser.dom.window.close());
-  assert.equal(browser.$('voice-open').href, 'https://chatgpt.com/');
-  assert.equal(browser.$('voice-wake').hidden, true);
-});
 
 test('removing the final timer clears its active alarm without another tick', async t => {
   const p = await page('kiosk'); t.after(() => p.dom.window.close());

@@ -1,6 +1,14 @@
-# Tablet Dashboard
+# Drift tablet dashboard
 
-The Drift tablet display at `/` and admin workspace at `/admin` run on your home lab over LAN or Tailscale. Node/Express serves both with live Server-Sent Events (SSE), and a Python agent reports one Windows or Linux machine. State lives in a JSON file, with atomic saves and a previous-good backup.
+This edition has two views, Dashboard and Admin. The focus timer spans the dashboard width. When timers are hidden, the agenda and other cards move up.
+
+| Address | What you can do |
+| --- | --- |
+| `/` | Check timers, tasks, calendar events, routines, notes and PC readings. |
+| `/admin` | Set up your account, edit the workspace and manage backups. |
+| `/classic` and `/classic/admin` | Use the original views for weather, Now Playing and alarm controls. |
+
+The Node.js server sends live updates to every open view. All views use the same saved data. The optional Python agent reports readings from one Windows or Linux PC.
 
 ## Start the server
 
@@ -103,17 +111,15 @@ The existing `python agent/agent.py` command also works when its Python environm
 
 ## Tablet and admin behavior
 
-Point a kiosk browser (for example Fully Kiosk Browser or Chrome) at `http://<server-ip>:1200` for the display alone. Use HTTPS for wake detection and the Android kiosk app. Configure fullscreen, keep-screen-on and reload-on-reconnect as needed. Admin works on a phone or desktop at `/admin`.
+Point a kiosk browser (for example Fully Kiosk Browser or Chrome) at `http://<server-ip>:1200` for the display alone. Use HTTPS for the Android kiosk app. Configure fullscreen, keep-screen-on and reload-on-reconnect as needed. Admin works on a phone or desktop at `/admin`.
 
 Drift shows live timers, tasks, Dayline, PC telemetry, the pinned note and routine checklists. Use the workspace status button to sign in or out. Changes made in admin appear on the tablet as they are saved. Calendar feeds, display settings, clock overrides and dashboard backups are available in the admin sidebar.
-
-The original display and admin are available at `/classic` and `/classic/admin`. They share the same saved data and account with Drift. Use those views for weather, Now Playing, Up Next, alarm snooze and dismissal, and manual task reordering.
 
 The dashboard also supports the following behavior across its views.
 
 - To-dos support create/edit/delete, explicit reordering, high/normal/low priority, one-time dates, daily times, and weekly day/time schedules in `APP_TIMEZONE`. Completion resets per local day or Monday-based week; overdue weekly occurrences stay in the current week. Missing DST times skip that recurring occurrence, while autumn folds use the first instant and one completion. Admin can reschedule missed one-time tasks to later today (within an hour and before midnight), tomorrow at 09:00, or a chosen time. New tasks are rejected at 50 rather than discarding old items. The display combines due tasks and calendar entries in Today, marks missed tasks, and offers Up Next with local dismissal.
 - A pinned note supports up to 1,000 characters. Daily/weekly routines provide named editable step checklists and progress, resetting on the local period boundary; limits are 10 routines and 20 steps each. Names allow 80 characters and step text 120. Admin creates, renames, reorders tasks, and checks/edits/deletes routine steps.
-- The display puts the clock and weather at the top, with voice controls in the ChatGPT tab. Today, tasks, and notes sit beside timers, media, PC stats, and routines in landscape, and stack on smaller screens. Up Next is part of the Today column and leaves the rest of the display tappable. Admin provides overview/focus modes, normal/large text, per-section visibility, a custom empty message, and quiet-hour dimming. Empty columns collapse and all-hidden configurations show a fallback. Smoothed PC metrics respect reduced motion.
+- The classic display puts the clock and weather at the top. Today, tasks, and notes sit beside timers, media, PC stats, and routines in landscape, and stack on smaller screens. Up Next is part of the Today column and leaves the rest of the display tappable. Admin provides overview/focus modes, normal/large text, per-section visibility, a custom empty message, and quiet-hour dimming. Empty columns collapse and all-hidden configurations show a fallback. Smoothed PC metrics respect reduced motion.
 - Named long timers use days from now or a target date. Short timers use hours/minutes or the next occurrence of a clock time. Local wall times use `APP_TIMEZONE`. Explicitly dated local times that do not exist during a DST transition are rejected; clock-only requests choose the next valid occurrence, skipping a missing occurrence. Admin provides method selection, duration presets/previews, rename, recolor, pause/resume, restart, done and delete controls. New timers are rejected at 20. The API retains legacy timer routes and reset actions.
 - Timer completion and task due times show occurrence-specific alarms with dismiss/snooze and sound. Browsers may block autoplay; use the alarm's Enable sound/retry control if shown and test on the tablet itself. Quiet hours and a hidden browser tab stop audio. Add your own `public/audio/alarm.mp3` to replace the built-in chime, rebuilding the Docker image afterward if applicable. Admin's Test sound plays on the device viewing admin. Alarm dismissal and snooze are local to the browser; physical speaker/autoplay behavior depends on that device.
 - The clock override changes only the displayed dashboard clock. Timers, freshness and calendar event instants continue using real server time.
@@ -122,40 +128,11 @@ The dashboard also supports the following behavior across its views.
 - Server connectivity and PC freshness have separate indicators. PC data becomes stale after 10 seconds without a sample. Cached weather/calendar values remain visible on fetch failure, alongside warnings. Calendar is stale after 20 minutes without success, weather after 30 minutes. Weather normally refreshes every 30 minutes.
 - Admin checks mutation responses, keeps failed task/note/routine/display/calendar drafts and restores rejected checkbox/color changes. Import reports when another content save must finish, checks the selected JSON, and requires replacement confirmation. Updates from other admin clients arrive through SSE, with periodic polling as fallback. Focused controls are preserved while lists reconcile later. Cards keep their natural height in the landscape columns; the page scrolls when content exceeds the viewport in either orientation.
 
-## ChatGPT voice
+## Android kiosk
 
-### Server-hosted voice
+Enter the trusted HTTPS address of your dashboard on first launch. Use Back at the start of the browser history to change it.
 
-Drift can use the Codex App Server bundled with the ChatGPT desktop app on the host. The tablet stays in Drift. After the optional wake phrase is detected locally, Drift sends microphone audio to the host over a secure WebSocket. The host relays it to ChatGPT Voice and returns spoken audio, assistant transcripts, and supported PNG results. Transcripts use Drift’s Markdown reader. Desktop widgets and the ChatGPT desktop window require their own integrations.
-
-Set `DRIFT_CHATGPT_BINARY` to the bundled `resources/codex` executable and `DRIFT_VOICE_BROWSER` to an installed Chromium browser on the same host. Optionally set `DRIFT_VOICE_SANDBOX` to the browser’s system sandbox helper and `DRIFT_CHATGPT_PROFILE` to a private credential directory. The profile defaults to `chatgpt-voice` under the dashboard data directory. The feature is enabled when both executable paths are configured. Host wrappers that call `createDashboard()` should call `dashboard.attachVoice(server)` on each HTTP listener.
-
-Serve Drift over trusted HTTPS on your private network. Sign in to Drift admin, open the ChatGPT panel, and select **Start voice**. If prompted, follow the OpenAI device sign-in link and enter the displayed code. This route uses a temporary voice thread with a linked ChatGPT account. Recent reply audio stays in browser memory for **Play reply**. **Enable wake phrase** starts the session when you say “Hey ChatGPT” while Drift is visible. The waves follow mic and reply audio, and **Test speakers** checks playback in the current browser.
-
-### Open the official client
-
-Open the **ChatGPT** tab or swipe left from the dashboard. In the tab, tap **Enable wake phrase** and return to the dashboard. Say **“ChatGPT”** or **“Hey ChatGPT”** to slide back into the ChatGPT tab. The listener runs on the tablet and releases its microphone before launch. The Android launcher and Fully Kiosk PLUS can open the official app automatically. In a standard browser, tap **Open ChatGPT** from the tab to start Voice.
-
-Sign in to the official ChatGPT app and allow its microphone permission. Wait until Voice is listening, then speak. Your signed-in account handles the conversation and shows supported Live visuals in ChatGPT. To keep the conversation going when you return to the dashboard, enable **Background conversations** under **Settings → Voice**. Re-enable the dashboard wake phrase after ending a conversation. [ChatGPT Voice](https://help.openai.com/en/articles/20001274-chatgpt-voice)
-
-Copy a reply from your ChatGPT conversation and tap **Paste response** in the dashboard’s ChatGPT tab. If your browser asks you to paste manually, use the text field and select **Show response**. In the Android launcher, you can also share selected reply text to **Tablet Dashboard**. The **Response** panel renders headings, lists, quotes, tables, links, and code blocks from the Markdown you provide. **Markdown source** shows the original text. Images referenced in a response are links, and saved images can be opened in **Visuals**. The dashboard keeps up to 131,072 characters on the device until you clear, replace, or reload the panel. Live replies continue to appear in the official ChatGPT app. [Using the ChatGPT mobile app](https://help.openai.com/en/articles/20001723-using-the-new-experience-in-the-chatgpt-mobile-app)
-
-The dashboard’s **Visuals** panel can display a PNG, JPEG, WebP or GIF up to 16 MB via **Choose image**. Save an image or chart from ChatGPT first, or share the image to **Tablet Dashboard** on Android when that share option is available. The preview stays on the device until you clear it, replace it or reload the dashboard. [Saving and sharing ChatGPT images](https://help.openai.com/en/articles/11084440-images-in-chatgpt)
-
-### Android
-
-1. Install the [official ChatGPT app](https://play.google.com/store/apps/details?id=com.openai.chatgpt), sign in, and start Voice once to grant microphone access. In **Settings → Voice**, enable **Start with Voice** if your app offers it. Opening to a new or empty chat starts Voice automatically. If ChatGPT reopens an existing chat, select its Voice button.
-2. Install the **Tablet Dashboard** Android app and enter your dashboard’s trusted HTTPS address. If the dashboard currently uses an HTTP LAN address, serve it over HTTPS with your reverse proxy or [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve). Press Android Back from the first dashboard screen to edit the address. The launcher opens ChatGPT’s Android Assist activity when available and otherwise opens the ChatGPT app normally.
-3. In the **ChatGPT** tab, use **Open ChatGPT** or tap **Enable wake phrase** and grant the dashboard microphone access. The offline recognizer may fetch an approximately 41 MB English model the first time and cache it on the server and tablet. The launcher requests a side-by-side ChatGPT window on wide tablets running Android 12L or newer. Android decides whether ChatGPT opens alongside the dashboard or full-screen. [Vosk browser recognizer](https://github.com/ccoreilly/vosk-browser) · [Android multi-window mode](https://developer.android.com/develop/ui/views/layout/support-multi-window-mode)
-
-If you already use Fully Kiosk PLUS, you can use it in place of the Android dashboard app. Enable **Advanced Web Settings → Enable JavaScript Interface**, restrict Fully’s URL whitelist to your trusted dashboard, and allow `com.openai.chatgpt` in your kiosk app list if your lock mode requires it. The dashboard will expose the same app and wake controls. Regular browsers link to ChatGPT.com. [Fully Kiosk JavaScript interface](https://www.fully-kiosk.com/docs/en/api/javascript) · [Running other apps in Fully](https://www.fully-kiosk.com/docs/en/faq/otherapps)
-
-Build the Android app with JDK 17, Android SDK 35, and Build Tools 35.0.0 installed and `ANDROID_HOME` set. From the repository root run `cd android && ./gradlew assembleDebug`. Install `app/build/outputs/apk/debug/app-debug.apk` on the tablet. The launcher supports Android 8 and newer. For wake detection, use an up-to-date Android System WebView.
-
-### iPad
-
-1. In Apple Shortcuts, create **Dashboard Voice**. Add **Open URLs** with your dashboard address ending in `/#chatgpt`, followed by ChatGPT’s **Start voice conversation** action. Run it once to confirm both actions.
-2. In **Settings → Accessibility → Vocal Shortcuts**, select that shortcut and train the phrase **“ChatGPT”**. Vocal Shortcuts listens while the dashboard is on screen. The ChatGPT tab’s **Start voice shortcut** link runs the same shortcut by name. [Apple Vocal Shortcuts](https://support.apple.com/en-mt/guide/ipad/ipaddc8c53732/27/ipados/27) · [Apple Shortcuts URLs](https://support.apple.com/en-bw/guide/shortcuts/apd624386f42/10.0/ios/27)
+Build the Android app with JDK 17, Android SDK 35, and Build Tools 35.0.0 installed and `ANDROID_HOME` set. From the repository root run `cd android && ./gradlew assembleDebug`. Install `app/build/outputs/apk/debug/app-debug.apk` on the tablet. The launcher supports Android 8 and newer.
 
 ## Persistence, backups and recovery
 

@@ -14,21 +14,12 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "markdown-it": "15.0.3",
-    "node-ical": "^0.27.3",
-    "playwright-core": "1.65.2",
-    "vosk-browser": "0.0.8",
-    "ws": "8.20.0"
+    "node-ical": "^0.27.3"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
     "jsdom": "^30.1.3"
-  },
-  "overrides": {
-    "vosk-browser": {
-      "uuid": "11.1.1"
-    }
   }
 }
