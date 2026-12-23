@@ -1,6 +1,5 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
 const fsp=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
@@ -438,4 +437,22 @@ test('Drift can edit an existing timer to the next clock time and persist a read
   const timer = (await f.request('/api/timers')).body.find(t => t.id === created.body.id);
   assert.equal(timer.targetAt, null);
   assert.equal(timer.durationSec, 300);
+});
+
+test('Drift and classic pages serve their local scripts and styles', async t => {
+ const { url } = await fixture(t);
+ const assets = new Set();
+ for (const route of ['/', '/admin', '/classic', '/classic/admin']) {
+  const response = await fetch(url + route);
+  assert.equal(response.status, 200, route);
+  const html = await response.text();
+  for (const [, asset] of html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)) assets.add(asset);
+ }
+ assert.ok(assets.has('/js/drift.js') && assets.has('/js/kiosk.js'));
+ for (const asset of assets) {
+  const response = await fetch(url + asset);
+  assert.equal(response.status, 200, asset);
+  assert.match(response.headers.get('content-type'), asset.endsWith('.js') ? /javascript/ : /css/, asset);
+  await response.arrayBuffer();
+ }
 });

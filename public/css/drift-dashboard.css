@@ -152,29 +152,6 @@ body {
   background-position: center;
   box-shadow: inset 0 1px 5px #17193040;
 }
-.signal-plot::before {
-  content: "";
-  position: absolute;
-  inset: 0 7%;
-  background: linear-gradient(90deg, transparent 42%, #ffe6c315 49%, #ffe7c93d 50%, transparent 51%);
-  pointer-events: none;
-}
-.signal-plot::after {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 1px dashed #d0c4ef57;
-  z-index: -1;
-}
-.signal-plot .voice-wave {
-  display: block;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  color: #ddd2ff;
-}
-.signal-plot path:nth-child(n+8) { stroke: #f3c5b7; }
-.signal-plot path:nth-child(2n) { opacity: .7; }
 [data-theme="dark"] .signal-plot { background-color: #222337; border-color: #625974; }
 
 .day[aria-pressed="true"], .nav-group a[aria-current] { box-shadow: inset 0 1px var(--edge-light), 0 2px 6px #2823491f; }
@@ -222,14 +199,6 @@ body {
   @keyframes drift-haze {
     to { transform: translate(4%, -3%) scale(1.05); opacity: .55; }
   }
-  @keyframes drift-wave {
-    from { transform: scaleY(.82) translateY(1px); }
-    to { transform: scaleY(1.09) translateY(-1px); }
-  }
-  @keyframes drift-scan {
-    from { transform: translateX(-38%); opacity: .45; }
-    to { transform: translateX(40%); opacity: .9; }
-  }
   @keyframes drift-beacon {
     50% { box-shadow: 0 0 0 3px #ffe3b533; }
   }
@@ -239,8 +208,6 @@ body {
   .view-arrival :is(.agenda,.admin-board) { animation-delay: 85ms; }
   .view-arrival :is(.bottom-row,.extras) { animation-delay: 120ms; }
   .scenic::before, .preview-face::before { animation: drift-haze 16s ease-in-out infinite alternate; }
-  .signal-plot .voice-wave { animation: drift-wave 5s ease-in-out infinite alternate; }
-  .signal-plot::before { animation: drift-scan 11s ease-in-out infinite alternate; }
   .timer-state[data-state="Running"]::before { animation: drift-beacon 2.8s ease-in-out infinite; }
   .btn, .icon, .day, .summary, .filters button, .nav-group a, .line-entry, .check span {
     transition: transform .18s var(--ease-out), background-color .18s, border-color .18s, color .18s, box-shadow .18s;
