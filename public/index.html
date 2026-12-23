@@ -3,23 +3,21 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#10121a" />
 <title>Tablet Dashboard</title>
-<link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="/css/style.css" />
 </head>
-<body>
-<div id="app">
+<body class="kiosk">
+<div id="app" class="display-shell">
   <header id="topbar">
-    <div class="tb-left">
-      <span id="clock">--:-- --</span>
-      <span id="date">—</span>
-    </div>
-    <div class="tb-right">
-      <span id="weather" class="weather-summary">
-        <svg id="weather-icon" viewBox="0 0 48 48" aria-hidden="true" hidden><use id="weather-icon-use" href="/icons/weather.svg#cloudy"></use></svg>
-        <span class="weather-copy"><span id="weather-text">—</span><span class="weather-sub"><span id="weather-extra" hidden></span></span></span>
-      </span>
-      <span id="server-state" role="status" class="pill bad">CONNECTING</span>
-      <span id="pc-state" class="pill">PC …</span>
+    <a class="brand" href="/classic" aria-label="Tablet dashboard"><span class="brand-mark" aria-hidden="true"></span>Tablet dashboard</a>
+    <div class="top-actions">
+      <div id="display-tabs" class="display-tabs" role="tablist" aria-label="Display views">
+        <button id="dashboard-tab" type="button" role="tab" aria-selected="true" aria-controls="dashboard-panel">Dashboard</button>
+        <button id="chatgpt-tab" type="button" role="tab" aria-selected="false" aria-controls="chatgpt-panel" tabindex="-1">ChatGPT</button>
+      </div>
+      <span id="server-state" role="status" class="pill">Connecting</span>
+      <a class="control control-quiet" href="/classic/admin">Admin</a>
     </div>
   </header>
 
@@ -28,60 +26,128 @@
     <div class="alarm-actions"><button id="alarm-enable" type="button" hidden>Enable sound</button><button class="alarm-snooze" data-minutes="5" type="button">Snooze 5m</button><button class="alarm-snooze" data-minutes="10" type="button">10m</button><button class="alarm-snooze" data-minutes="30" type="button">30m</button><button id="alarm-dismiss" type="button">Dismiss</button></div>
   </div>
 
-  <section id="next-card" class="next-card" aria-label="Up next" hidden>
-    <div class="next-top"><span class="next-kicker">UP NEXT</span><button id="next-close" type="button" aria-label="Dismiss up next">×</button></div>
-    <div class="next-content"><strong id="next-title"></strong><span id="next-countdown"></span></div>
-    <span id="next-detail"></span>
-  </section>
-
-  <main id="grid">
-    <div id="life-column">
-      <section class="card" id="note-section" hidden><h2>Pinned note</h2><p id="pinned-note"></p></section>
-      <section class="card" id="life-card">
-        <div id="today-section">
-          <h2>Today</h2>
-          <div id="event" class="tl-wrap"><span class="dim">Loading…</span></div>
+  <main id="display-deck" class="display-deck">
+    <section id="dashboard-panel" class="display-panel" role="tabpanel" aria-labelledby="dashboard-tab">
+      <section class="overview" aria-label="Time and weather">
+        <div class="date-time">
+          <div id="date">—</div>
+          <div id="clock" aria-label="Dashboard time">--:-- --</div>
         </div>
-        <div id="todo-section">
-          <h2 class="mt">To-Do</h2>
-          <div id="missed-summary" class="missed-summary" hidden></div>
-          <ul id="todos"><li class="dim">Loading…</li></ul>
-        </div>
-      </section>
-    </div>
-
-    <div id="mid-column">
-      <section class="card" id="media-card" hidden>
-        <h2>Now playing</h2>
-        <div class="media-row">
-          <img id="media-art" alt="" hidden />
-          <div class="media-meta"><div id="media-title"></div><div id="media-artist" class="dim"></div><div id="media-app" class="dim"></div></div>
+        <div id="weather" class="weather-summary">
+          <svg id="weather-icon" viewBox="0 0 48 48" aria-hidden="true" hidden><use id="weather-icon-use" href="/icons/weather.svg#cloudy"></use></svg>
+          <div class="weather-copy"><span id="weather-text">Loading weather…</span><span id="weather-extra" hidden></span></div>
         </div>
       </section>
 
-      <section class="card center" id="timer-card">
-        <h2 class="left">Timers</h2>
-        <div id="timers"><div class="dim">Loading…</div></div>
-      </section>
-    </div>
+      <div id="grid">
+        <div id="life-column" class="display-column">
+          <section id="next-card" class="card next-card" aria-labelledby="next-heading" hidden>
+            <div class="card-header"><h2 id="next-heading">Up next</h2><button id="next-close" class="control-quiet" type="button" aria-label="Dismiss up next">×</button></div>
+            <div class="next-content"><strong id="next-title"></strong><span id="next-countdown"></span></div>
+            <span id="next-detail"></span>
+          </section>
+          <section class="card" id="life-card">
+            <div id="today-section">
+              <h2>Today</h2>
+              <div id="event" class="tl-wrap"><span class="dim">Loading…</span></div>
+            </div>
+            <div id="todo-section">
+              <h2>Tasks</h2>
+              <div id="missed-summary" class="missed-summary" hidden></div>
+              <ul id="todos"><li class="dim">Loading…</li></ul>
+            </div>
+          </section>
+          <section class="card note-card" id="note-section" hidden><h2>Pinned note</h2><p id="pinned-note"></p></section>
+        </div>
 
-    <div id="pc-column">
-    <section class="card" id="pc-card">
-      <h2>PC Status</h2>
-      <div class="stat"><label>CPU <b id="cpu-v">–</b></label><div class="bar"><i id="cpu-b"></i></div></div>
-      <div class="stat"><label>GPU <b id="gpu-v">–</b></label><div class="bar"><i id="gpu-b"></i></div></div>
-      <div class="stat"><label>RAM <b id="ram-v">–</b></label><div class="bar"><i id="ram-b"></i></div></div>
-      <div class="sub" id="temps">—</div>
-      <h2 class="mt">Storage</h2>
-      <div id="disks"><div class="dim sub">Waiting for agent…</div></div>
-      <div class="sub dim" id="pc-age"></div>
+        <div id="mid-column" class="display-column">
+          <section class="card" id="timer-card">
+            <h2>Timers</h2>
+            <div id="timers"><div class="dim">Loading…</div></div>
+          </section>
+          <section class="card" id="media-card" hidden>
+            <h2>Now playing</h2>
+            <div class="media-row">
+              <img id="media-art" alt="" hidden />
+              <div class="media-meta"><div id="media-title"></div><div id="media-artist" class="dim"></div><div id="media-app" class="dim"></div></div>
+            </div>
+          </section>
+        </div>
+
+        <div id="pc-column" class="display-column">
+          <section class="card" id="pc-card">
+            <div class="card-header"><h2>PC status</h2><span id="pc-state" class="pill">PC …</span></div>
+            <div class="stat"><div>CPU <b id="cpu-v">–</b></div><div class="bar"><i id="cpu-b"></i></div></div>
+            <div class="stat"><div>GPU <b id="gpu-v">–</b></div><div class="bar"><i id="gpu-b"></i></div></div>
+            <div class="stat"><div>RAM <b id="ram-v">–</b></div><div class="bar"><i id="ram-b"></i></div></div>
+            <div class="sub" id="temps">—</div>
+            <h3>Storage</h3>
+            <div id="disks"><div class="dim sub">Waiting for agent…</div></div>
+            <div class="sub dim" id="pc-age"></div>
+          </section>
+          <section class="card" id="routine-section" hidden><h2>Routines</h2><div id="routines"></div></section>
+        </div>
+        <section id="display-empty" class="card" hidden><h2>No panels to show</h2><a href="/classic/admin#sec-display">Choose panels in Display settings</a></section>
+      </div>
     </section>
-    <section class="card" id="routine-section" hidden><h2>Routine</h2><div id="routines"></div></section>
-    </div>
+
+    <section id="chatgpt-panel" class="display-panel chatgpt-panel" role="tabpanel" aria-labelledby="chatgpt-tab" hidden>
+      <section id="voice-card" class="card voice-card" aria-labelledby="voice-title">
+        <div class="voice-heading"><span class="voice-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><h2 id="voice-title">ChatGPT Voice</h2></div>
+        <p id="voice-status" role="status">Open ChatGPT and select Voice.</p>
+        <div class="voice-actions">
+          <a id="voice-open" class="control" href="https://chatgpt.com/" target="_blank" rel="noopener">Open ChatGPT</a>
+          <button id="voice-wake" class="control-quiet" type="button" aria-pressed="false" hidden>Enable wake phrase</button>
+          <a class="control control-quiet" href="/classic/admin#sec-voice">Voice setup</a>
+        </div>
+      </section>
+      <div class="chatgpt-content">
+        <section id="response-card" class="card response-card" aria-labelledby="response-title">
+          <div class="card-header">
+            <h2 id="response-title">Response</h2>
+            <div class="voice-actions">
+              <button id="response-paste" class="control-quiet" type="button">Paste response</button>
+              <button id="response-source-toggle" class="control-quiet" type="button" aria-pressed="false" hidden>Markdown source</button>
+              <button id="response-clear" class="control-quiet" type="button" hidden>Clear response</button>
+            </div>
+          </div>
+          <form id="response-form" class="response-form" hidden>
+            <label for="response-input">Markdown or plain text</label>
+            <textarea id="response-input" rows="5"></textarea>
+            <div class="voice-actions"><button type="submit">Show response</button><button id="response-cancel" class="control-quiet" type="button">Cancel</button></div>
+          </form>
+          <p id="response-empty" class="dim">Copy a reply from ChatGPT or share its text to Tablet Dashboard on Android.</p>
+          <div id="response-preview" class="response-body" hidden></div>
+          <pre id="response-source" hidden></pre>
+          <p id="response-status" class="sub dim" role="status" hidden></p>
+        </section>
+        <section class="card visual-card" aria-labelledby="visual-title">
+          <div class="card-header">
+            <h2 id="visual-title">Visuals</h2>
+            <div class="voice-actions">
+              <button id="visual-choose" class="control-quiet" type="button">Choose image</button>
+              <button id="visual-clear" class="control-quiet" type="button" hidden>Clear image</button>
+            </div>
+          </div>
+          <input id="visual-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+          <div class="visual-stage">
+            <p id="visual-empty">Save a drawing or chart from ChatGPT, then open it here.</p>
+            <img id="visual-image" alt="Current visual" hidden />
+          </div>
+          <p id="visual-status" class="sub dim" role="status" hidden></p>
+        </section>
+      </div>
+    </section>
   </main>
 </div>
 <audio id="alarm-audio" src="/audio/alarm.mp3" preload="none" loop></audio>
-<script src="js/common.js"></script>
-<script src="js/kiosk.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/display-tabs.js"></script>
+<script src="/js/offline-wake.js"></script>
+<script src="/js/visuals.js"></script>
+<script src="/voice-assets/markdown-it.js"></script>
+<script src="/js/response.js"></script>
+<script src="/js/voice.js"></script>
+<script src="/js/kiosk.js"></script>
 </body>
 </html>

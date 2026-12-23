@@ -1,0 +1,75 @@
+/* The existing sun and thirteen paths remain the drawing surface. */
+#voice-card .chat-voice-art[data-drift-sky] {
+  --sun-x: 68%;
+  --sun-y: 36%;
+  --solar-scale: 1;
+  --solar-light: 0;
+  --band-opacity: .24;
+  --ring-opacity: .4;
+  --tick-opacity: .3;
+  mask-image: linear-gradient(90deg, transparent, #000 21%);
+}
+#voice-card [data-drift-sky] #chat-wave {
+  inset: 0 -1px 0 0;
+  transform: none;
+  mask-image: none;
+}
+#voice-card [data-drift-sky] .voice-wave { display: block; width: 100%; height: 100%; filter: none; }
+#voice-card [data-drift-sky] #chat-wave path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.2px;
+}
+#voice-card [data-drift-sky] #chat-wave path:nth-of-type(3n + 1) { stroke-width: 1.55px; }
+#voice-card [data-drift-sky] .chat-sun {
+  left: var(--sun-x);
+  top: var(--sun-y);
+  height: auto;
+  width: clamp(52px, 13%, 96px);
+  transform: translate(-50%, -50%) scale(var(--solar-scale));
+  background: linear-gradient(167deg, #f7dfb5 12%, #f0c5a7 54%, #d49a98 100%);
+  box-shadow: 0 0 28px rgba(252,199,151,var(--solar-light));
+}
+#voice-card [data-drift-sky] .chat-sun::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: var(--band-opacity);
+  background: repeating-linear-gradient(0deg, #805f79 0 1px, transparent 1px 4px);
+  mask-image: linear-gradient(0deg,#000 3%,transparent 44%);
+}
+#voice-card .solar-dial {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #f4d4b5;
+  pointer-events: none;
+}
+#voice-card .solar-dial path { vector-effect: non-scaling-stroke; stroke-width: .9px; }
+#voice-card .solar-guide { opacity: var(--ring-opacity); }
+#voice-card .solar-trace { stroke-linecap: round; }
+#voice-card .solar-index { opacity: var(--tick-opacity); }
+#voice-card .solar-index circle { fill: #f7dfbe; stroke: none; }
+#voice-card .solar-index line { stroke-width: 1.2; }
+@media (max-width: 630px) {
+  /* An open strip of sky lets the art stay legible above wrapped controls. */
+  #voice-card:has([data-drift-sky]) { display: grid; padding: 20px; gap: 0; }
+  #voice-card:has([data-drift-sky]) .chat-voice-copy { display: contents; }
+  #voice-card:has([data-drift-sky]) .voice-emblem { grid-row: 1; margin: 0 0 9px; }
+  #voice-card:has([data-drift-sky]) h2 { grid-row: 2; }
+  #voice-card:has([data-drift-sky]) #voice-status { grid-row: 3; margin: 7px 0 0; }
+  #voice-card [data-drift-sky] { position: relative; z-index: 0; inset: auto; grid-row: 4; height: 139px; margin: 0 -20px -1px; }
+  #voice-card [data-drift-sky] .chat-sun { width: 48px; }
+  #voice-card:has([data-drift-sky]) .chat-tools { grid-row: 5; }
+  #voice-card:has([data-drift-sky]) #voice-output-status { grid-row: 6; margin-bottom: 0; }
+}
+@media (forced-colors: active) {
+  #voice-card .solar-dial { stroke: CanvasText; }
+  #voice-card .solar-index circle { fill: CanvasText; }
+  #voice-card [data-drift-sky] .chat-sun { forced-color-adjust: none; background: CanvasText; }
+  #voice-card [data-drift-sky] #chat-wave path { stroke: CanvasText; }
+}

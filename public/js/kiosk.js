@@ -1,14 +1,18 @@
 // Kiosk: 12h clock, SSE live updates, stale handling, and local alarm controls.
 const $ = id => document.getElementById(id);
 
-// Dashboard clock = real time + server offset (set from /admin). 0 = real time.
 let clockOffsetSec = 0;
-function dashboardNow() { return new Date(DashboardTime.now() + clockOffsetSec * 1000); }
+const clockTime = document.createTextNode('');
+const clockPeriod = document.createElement('span');
+clockPeriod.className = 'clock-period';
+$('clock').replaceChildren(clockTime, clockPeriod);
 
 function tickClock() {
-  const now = dashboardNow().getTime();
-  $('clock').textContent = DashboardTime.time(now, true);
-  $('date').textContent = DashboardTime.date(now);
+  const now = DashboardTime.parts(DashboardTime.now() + clockOffsetSec * 1000);
+  clockTime.nodeValue = `${now.hour}:${now.minute}:${now.second}`;
+  clockPeriod.textContent = ` ${now.dayPeriod}`;
+  const date = `${now.weekday} · ${now.day}-${now.month}-${now.year}`;
+  if ($('date').textContent !== date) $('date').textContent = date;
 }
 setInterval(tickClock, 1000); tickClock();
 
@@ -33,10 +37,10 @@ function refreshPCStatus() {
   // age can read negative when tablet/server clocks differ -> clamp
   const age = pc.updatedAt ? Math.max(0, Math.round((DashboardTime.now() - pc.updatedAt) / 1000)) : 999;
   const pill = $('pc-state');
-  if (age < 10) { pill.textContent = 'PC ONLINE'; pill.className = 'pill ok'; }
+  if (!pc.updatedAt) { pill.textContent = 'NO SIGNAL'; pill.className = 'pill'; }
+  else if (age < 10) { pill.textContent = 'PC ONLINE'; pill.className = 'pill ok'; }
   else { pill.textContent = 'PC STALE'; pill.className = 'pill bad'; }
   $('pc-age').textContent = pc.updatedAt ? (age <= 2 ? 'updated just now' : `updated ${age}s ago`) : 'agent not connected yet';
-  syncLayout();
 }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const numAnim = {};
@@ -112,20 +116,17 @@ function renderDisks(disks) {
     box.appendChild(row);
   });
 }
-function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
 /* ---------- To-do ---------- */
 let lastTodos = [];
 function renderTodos(list) {
   lastTodos = list || [];
   const ul = $('todos'); ul.innerHTML = '';
-  const today = DashboardTime.day(DashboardTime.now());
+  const now = DashboardTime.now();
+  const today = DashboardTime.day(now);
   const missed = lastTodos.filter(t => !t.done && (!t.repeat || t.repeat === 'none') && t.dueAt && DashboardTime.day(t.dueAt) < today).length;
   $('missed-summary').hidden = !missed;
   $('missed-summary').textContent = `${missed} older ${missed === 1 ? 'task needs' : 'tasks need'} a new time in admin`;
-  const vis = lastTodos.filter(t => !t.done && (display.showCalendar === false || !t.dueAt || DashboardTime.day(t.dueAt) > today || t.dueAt < DashboardTime.now())).sort((a, b) => {
+  const vis = lastTodos.filter(t => !t.done && (display.showCalendar === false || !t.dueAt || DashboardTime.day(t.dueAt) !== today)).sort((a, b) => {
     const rank = { high: 0, normal: 1, low: 2 };
     return (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1) || (a.dueAt || Infinity) - (b.dueAt || Infinity);
   }).slice(0, 5);
@@ -145,7 +146,7 @@ function renderTodos(list) {
     if (t.dueAt || (t.priority && t.priority !== 'normal')) {
       const time = document.createElement('small'); time.className = 'todo-due';
       const priority = t.priority && t.priority !== 'normal' ? t.priority[0].toUpperCase() + t.priority.slice(1) : '';
-      const due = t.dueAt ? (t.dueAt <= DashboardTime.now() ? 'Overdue' : relTime(t.dueAt, false)) : '';
+      const due = t.dueAt ? (t.dueAt <= now ? 'Overdue' : relTime(t.dueAt)) : '';
       time.textContent = [priority, due].filter(Boolean).join(' · ');
       label.appendChild(time);
     }
@@ -173,14 +174,13 @@ function renderTimers(t) {
   timers = normalizeTimers(t);
   const box = $('timers');
   box.innerHTML = '';
-  if (!timers.length) { syncLayout(); renderNext(); return; }
   timers.forEach(tm => {
     const card = document.createElement('div');
     card.className = 'timer' + (tm.done ? ' done' : '') + (tm.type === 'short' ? ' short' : '');
     card.id = 'timer-' + tm.id;
     if (/^#[0-9a-fA-F]{6}$/.test(tm.color || '')) card.style.setProperty('--tc', tm.color);
     card.innerHTML = `
-      <div class="timer-head"><span class="chk ${tm.done ? 'on' : ''}">${tm.done ? '✓' : ''}</span><span class="timer-name"></span><span class="timer-badge"></span></div>
+      <div class="timer-head"><span class="timer-name"></span><span class="timer-badge"></span></div>
       <div class="timer-left">–</div>
       <div class="bar big"><i></i></div>`;
     card.querySelector('.timer-name').textContent = tm.name;
@@ -200,7 +200,7 @@ function tickTimers() {
     const fill = card.querySelector('.bar i');
     const badge = card.querySelector('.timer-badge');
     if (tm.done) {
-      leftEl.textContent = '✓ DONE';
+      leftEl.textContent = 'Completed';
       fill.style.width = '100%';
       badge.textContent = '';
       return;
@@ -211,22 +211,22 @@ function tickTimers() {
     if (leftMs == null) { leftEl.textContent = '--:--'; fill.style.width = '0%'; badge.textContent = ''; return; }
     if (leftMs <= 0 && !paused) {
       card.classList.toggle('fired', now - tm.targetAt < 30000);
-      leftEl.textContent = tm.type === 'long' ? '🎉 DONE' : '⏰ TIME UP';
+      leftEl.textContent = 'Time’s up';
       fill.style.width = '100%';
       badge.textContent = '';
       return;
     }
     card.classList.remove('fired');
-    badge.textContent = paused ? 'paused' : (tm.type === 'long' ? 'days left' : 'left');
+    badge.textContent = paused ? 'Paused' : 'Remaining';
     if (tm.type === 'long') {
       leftEl.textContent = fmtLong(leftMs);
       const total = tm.targetAt - (tm.createdAt || now - 1);
-      fill.style.width = Math.min(100, Math.max(0, 100 * (1 - leftMs / total))) + '%';
+      fill.style.width = total > 0 && !paused ? Math.min(100, Math.max(0, 100 * (1 - leftMs / total))) + '%' : '0%';
     } else {
-      const sec = Math.round(leftMs / 1000);
+      const sec = Math.ceil(leftMs / 1000);
       leftEl.textContent = fmt(sec);
-      if (tm.durationSec) fill.style.width = Math.min(100, Math.max(0, 100 * (sec / tm.durationSec))) + '%';
-      else fill.style.width = '100%';
+      const total = tm.durationSec || (tm.targetAt - tm.createdAt) / 1000;
+      fill.style.width = total > 0 ? Math.min(100, Math.max(0, 100 * (1 - leftMs / (total * 1000)))) + '%' : '0%';
     }
   });
 }
@@ -257,19 +257,19 @@ function weatherSymbol(w) {
   if (code >= 95 && code <= 99) return 'storm';
   return 'cloudy';
 }
-let lastWeather = null;
+let lastWeather = null, weatherStale = false;
 function renderWeather(w) {
   lastWeather = w;
+  weatherStale = DashboardTime.stale(w, 30 * 60000);
   if (!w || w.temp == null) {
     $('weather-icon').setAttribute('hidden', '');
     $('weather-text').textContent = 'Weather unavailable';
     $('weather-extra').hidden = true;
     return;
   }
-  const stale = DashboardTime.stale(w, 30 * 60000);
   $('weather-icon-use').setAttribute('href', `/icons/weather.svg#${weatherSymbol(w)}`);
   $('weather-icon').removeAttribute('hidden');
-  $('weather-text').textContent = `${w.temp}°C ${w.label || 'Weather'}${w.error ? ' · refresh failed' : stale ? ' · stale' : ''}`;
+  $('weather-text').textContent = `${w.temp}°C ${w.label || 'Weather'}${w.error ? ' · refresh failed' : weatherStale ? ' · stale' : ''}`;
   const details = [];
   if (Number.isFinite(w.high)) details.push(`High ${w.high}°`);
   if (Number.isFinite(w.low)) details.push(`Low ${w.low}°`);
@@ -321,25 +321,26 @@ function renderEvent(cal) {
   // all-day chips first
   const allDay = list.filter(e => e.allDay);
   const timed = list.filter(e => !e.allDay).map(e => ({ ...e, kind: 'event' }));
-  const dueTasks = lastTodos.filter(t => display.showTodos !== false && !t.done && t.dueAt && DashboardTime.day(t.dueAt) <= today)
+  const dueTasks = lastTodos.filter(t => display.showTodos !== false && !t.done && t.dueAt && DashboardTime.day(t.dueAt) === today)
     .map(t => ({ kind: 'task', startMs: t.dueAt, endMs: t.dueAt, summary: t.text, priority: t.priority || 'normal' }));
   timed.push(...dueTasks);
-  timed.sort((a, b) => a.startMs - b.startMs || (a.kind === 'task' ? -1 : 1));
+  timed.sort((a, b) => a.startMs - b.startMs || Number(b.kind === 'task') - Number(a.kind === 'task'));
   if (allDay.length) {
     const row = document.createElement('div');
     row.className = 'tl-allday';
     allDay.forEach(e => {
       const c = document.createElement('span');
       c.className = 'tl-chip';
-      c.textContent = '🗓 ' + (display.privacy ? 'Private event' : e.summary);
+      c.textContent = display.privacy ? 'Private event' : e.summary;
       row.appendChild(c);
     });
     el.appendChild(row);
   }
   if (!timed.length && !allDay.length) {
-    el.innerHTML += cal?.error
-      ? '<span class="dim">Calendar error — retrying…</span>'
-      : '<span class="empty-msg dim">No events or due tasks today</span>';
+    const empty = document.createElement('span');
+    empty.className = 'empty-msg dim';
+    empty.textContent = cal?.error ? 'No cached events or due tasks today' : 'No events or due tasks today';
+    el.append(empty);
     renderNext();
     return;
   }
@@ -365,8 +366,8 @@ function renderEvent(cal) {
     const meta = document.createElement('div');
     meta.className = 'tl-meta';
     meta.textContent = task
-      ? `${(e.priority || 'normal').toUpperCase()} priority · ${overdue ? 'Due now' : relTime(e.startMs, false)}`
-      : (live ? 'now' : past ? 'done' : relTime(e.startMs, false)) + (!display.privacy && e.location ? ' · ' + e.location : '');
+      ? `${e.priority[0].toUpperCase() + e.priority.slice(1)} priority · ${overdue ? 'Due' : relTime(e.startMs)}`
+      : (live ? 'In progress' : past ? 'Ended' : relTime(e.startMs)) + (!display.privacy && e.location ? ' · ' + e.location : '');
     body.append(title, meta);
     item.append(t, body);
     rail.appendChild(item);
@@ -383,10 +384,7 @@ function renderEvent(cal) {
   renderNext();
 }
 let nextDismissedAt = 0, nextDismissedKey = '';
-$('next-close').onclick = () => { nextDismissedAt = DashboardTime.now(); $('next-card').hidden = true; updateNextClearance(); };
-function updateNextClearance() { $('app').style.setProperty('--up-next-clearance', $('next-card').hidden ? '14px' : ($('next-card').getBoundingClientRect().height + 40) + 'px'); }
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateNextClearance).observe($('next-card'));
-window.addEventListener('resize', updateNextClearance);
+$('next-close').onclick = () => { nextDismissedAt = DashboardTime.now(); $('next-card').hidden = true; };
 function renderNext() {
   const now = DashboardTime.now();
   const future = [];
@@ -398,15 +396,13 @@ function renderNext() {
   const next = future[0];
   const key = next ? `${next.kind}:${next.name}:${next.at}` : '';
   if (key !== nextDismissedKey) { nextDismissedKey = key; nextDismissedAt = 0; }
-  if (nextDismissedAt && now - nextDismissedAt < 3600000) { $('next-card').hidden = true; updateNextClearance(); return; }
+  if (nextDismissedAt && now - nextDismissedAt < 3600000) { $('next-card').hidden = true; return; }
   $('next-card').hidden = !next || next.at - now > 7 * 86400000;
-  updateNextClearance();
   if ($('next-card').hidden) return;
   const at = new Date(next.at), day = DashboardTime.date(next.at);
   $('next-title').textContent = display.privacy && next.kind === 'Calendar' ? 'Private event' : next.name;
-  $('next-countdown').textContent = relTime(next.at, false);
+  $('next-countdown').textContent = relTime(next.at);
   $('next-detail').textContent = `${next.kind}${next.priority === 'high' ? ' · High priority' : ''} · ${day} ${fmtTime(at)}`;
-  updateNextClearance();
 }
 setInterval(renderNext, 30000);
 let renderedDay = DashboardTime.day(DashboardTime.now());
@@ -415,12 +411,12 @@ setInterval(() => {
   if (day !== renderedDay) { renderedDay = day; renderTodos(lastTodos); }
 }, 60000);
 function fmtTime(d) { return DashboardTime.time(d.getTime()); }
-function relTime(startMs, ongoing) {
-  if (ongoing) return 'now';
-  const s = Math.max(0, Math.round((startMs - DashboardTime.now()) / 1000));
-  if (s < 3600) return `in ${Math.max(1, Math.round(s / 60))}m`;
-  if (s < 86400) { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return m ? `in ${h}h ${m}m` : `in ${h}h`; }
-  return `in ${Math.round(s / 86400)}d`;
+function relTime(startMs) {
+  const minutes = Math.max(0, Math.ceil((startMs - DashboardTime.now()) / 60000));
+  if (minutes < 60) return `in ${Math.max(1, minutes)}m`;
+  const hours = Math.floor(minutes / 60), remainder = minutes % 60;
+  if (hours < 24) return `in ${hours}h${remainder ? ` ${remainder}m` : ''}`;
+  return `in ${Math.floor(hours / 24)}d`;
 }
 
 /* ---------- Note, routines, and reminders ---------- */
@@ -574,7 +570,8 @@ function syncLayout() {
   $('pc-column').hidden = $('pc-card').hidden && $('routine-section').hidden;
   const count = ['life-column', 'mid-column', 'pc-column'].filter(id => !$(id).hidden).length;
   $('grid').style.setProperty('--visible-columns', Math.max(1, count));
-  document.body.classList.toggle('compact-grid', count < 3 || !showPC);
+  $('grid').dataset.columns = count;
+  $('display-empty').hidden = count !== 0;
   document.body.classList.toggle('solo-grid', count === 1);
 }
 function quietNow(start, end) {
@@ -594,7 +591,7 @@ function applyDisplay(prefs) {
   $('pc-state').hidden = display.showPC === false || display.mode === 'focus';
   syncLayout();
   renderNext();
-  if (previous !== JSON.stringify(display)) { renderTodos(lastTodos); renderEvent(lastCal); updateAlarms(); }
+  if (previous !== JSON.stringify(display)) renderTodos(lastTodos);
   if (document.body.classList.contains('quiet')) { stopAlarmSound(); showSoundRecovery(false); }
   else if (wasQuiet && currentAlarm) startAlarmSound();
 }
@@ -615,16 +612,16 @@ function renderSnapshot(j) {
 }
 
 let weatherEpoch = 0;
-async function boot() {
-  try {
-    const j = await (await fetch('/api/snapshot')).json();
-    renderSnapshot(j);
-  } catch {}
+function boot() {
+  let liveSnapshot = false;
   const es = new EventSource('/api/stream');
+  fetch('/api/snapshot').then(response => response.ok ? response.json() : null).then(snapshot => {
+    if (snapshot && !liveSnapshot) renderSnapshot(snapshot);
+  }).catch(() => {});
   es.addEventListener('open', () => { streamConnected = true; updateConnection(); });
   es.addEventListener('error', () => { streamConnected = false; updateConnection(); });
   es.addEventListener('snapshot', e => {
-    try { weatherEpoch++; renderSnapshot(JSON.parse(e.data)); updateConnection(); } catch {}
+    try { weatherEpoch++; renderSnapshot(JSON.parse(e.data)); liveSnapshot = true; updateConnection(); } catch {}
   });
   es.addEventListener('pc', e => { try { renderPC(JSON.parse(e.data)); } catch {} });
   es.addEventListener('todos', e => { try { renderTodos(JSON.parse(e.data)); } catch {} });
@@ -641,8 +638,12 @@ async function boot() {
     try { const response = await fetch('/api/weather'); if (!response.ok) return; const data = await response.json(); if (epoch === weatherEpoch) renderWeather(data); } catch {}
   }, 60000);
   setInterval(() => { if (lastCal) renderEvent(lastCal); }, 30000); // refresh "in Xm" countdowns
-  setInterval(() => { refreshPCStatus(); updateConnection(); applyDisplay(); }, 5000);
+  setInterval(applyDisplay, 5000);
 }
 document.addEventListener('visibilitychange', () => { document.body.classList.toggle('page-hidden', document.hidden); if (document.hidden) { stopAlarmSound(); showSoundRecovery(false); } else { updateAlarms(); if (currentAlarm) startAlarmSound(); } });
-setInterval(() => { if (lastMedia) renderMedia(lastMedia); if (lastWeather) renderWeather(lastWeather); refreshPCStatus(); }, 1000);
+setInterval(() => {
+  if (!$('media-card').hidden && lastMedia && DashboardTime.now() - lastMedia.updatedAt >= (lastMedia.ttlMs || 30000)) renderMedia(lastMedia);
+  if (lastWeather?.temp != null && !weatherStale && DashboardTime.stale(lastWeather, 30 * 60000)) renderWeather(lastWeather);
+  refreshPCStatus();
+}, 1000);
 boot();

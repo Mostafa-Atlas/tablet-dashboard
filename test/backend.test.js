@@ -26,8 +26,41 @@ async function fixture(t,{initial,files,fetchImpl,env={}}={}) {
   const response=await fetch(url+route,{method,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
   return {status:response.status,body:await response.json()};
  }
- return {dir,request,async login(){const r=await request('/api/login','POST',{user:'owner',pass:'test-password'});token=r.body.token;return r},async setup(){const r=await request('/api/setup','POST',{user:'owner',pass:'test-password'});token=r.body.token;return r}};
+ return {dir,url,request,async login(){const r=await request('/api/login','POST',{user:'owner',pass:'test-password'});token=r.body.token;return r},async setup(){const r=await request('/api/setup','POST',{user:'owner',pass:'test-password'});token=r.body.token;return r}};
 }
+
+test('the offline wake model is available without an account or API key', async t => {
+ let downloads = 0;
+ const f = await fixture(t, { fetchImpl: async url => {
+   assert.match(url, /vosk-model-small-en-us-0\.15\.tar\.gz$/);
+   downloads++;
+   return new Response('incomplete archive');
+ } });
+ const response = await fetch(f.url + '/voice-assets/wake-en-us-0.15.tar.gz');
+ assert.equal(response.status, 502);
+ assert.match((await response.json()).error, /offline wake model/i);
+ assert.equal(downloads, 1);
+});
+
+test('the offline model shares an in-flight download and rejects incomplete files without poisoning retries', async t => {
+ const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dashboard-wake-'));
+ t.after(() => fsp.rm(dir, { recursive: true, force: true }));
+ let calls = 0;
+ const serve = require('../lib/wake-model').serveWakeModel(dir, async () => {
+   calls++;
+   return new Response('partial archive');
+ });
+ const load = async () => {
+   let status;
+   await serve({}, { status(code) { status = code; return this; }, json() {} });
+   return status;
+ };
+ assert.deepEqual(await Promise.all([load(), load()]), [502, 502]);
+ assert.equal(calls, 1);
+ assert.equal(await load(), 502);
+ assert.equal(calls, 2);
+ assert.deepEqual(await fsp.readdir(dir), []);
+});
 test('corrupt primary recovers backup without overwriting accounts',async t=>{
  const backup={users:[{user:'saved',salt:'salt',hash:'hash'}],todos:[],timers:[],pc:{},weather:{}};
  const f=await fixture(t,{files:{'db.json':'broken','db.json.bak':JSON.stringify(backup)}});
@@ -353,4 +386,56 @@ test('a failed source change does not revive an older fetch after rollback resto
  assert.equal((await f.request('/api/settings')).body.icsUrl,sourceA);
  assert.equal((await f.request('/api/calendar')).body.next.summary,'Saved source A');
  assert.deepEqual(JSON.parse(await fsp.readFile(path.join(f.dir+'.saved','db.json'),'utf8')),before);
+});
+
+test('Drift is the default dashboard and admin while classic routes still work', async t => {
+  const f = await fixture(t);
+  for (const route of ['/', '/index.html', '/admin', '/admin.html']) {
+    const response = await fetch(f.url + route);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<script src="\/js\/drift\.js"><\/script>/);
+  }
+  assert.match(await (await fetch(f.url + '/classic')).text(), /id="dashboard-panel"/);
+  assert.match(await (await fetch(f.url + '/classic/admin')).text(), /id="sec-display"/);
+});
+
+test('whole-checklist edits persist atomically and retain completion on kept steps', async t => {
+  const f = await fixture(t);
+  await f.setup();
+  const proposed = { name:'Open studio', repeat:'daily', items:[{ text:'Check calendar' }, { text:'Open board' }] };
+  const created = await f.request('/api/routines', 'POST', proposed);
+  assert.equal(created.status, 200);
+  const routine = '/api/routines/' + created.body.id;
+  const [calendar, board] = created.body.items;
+  assert.equal((await f.request(routine + '/items/' + board.id, 'PATCH', {done:true})).status, 200);
+
+  const rejected = await f.request(routine, 'PATCH', { name:'Should not persist', items:[{ id:'missing', text:'Wrong step' }] });
+  assert.equal(rejected.status, 400);
+  const before = (await f.request('/api/routines')).body[0];
+  assert.equal(before.name, proposed.name);
+  assert.deepEqual(before.items.map(i => [i.id,i.done]), [[calendar.id,false],[board.id,true]]);
+
+  const saved = await f.request(routine, 'PATCH', { items:[{ id:board.id, text:'Review board' }, { text:'Check dashboard' }] });
+  assert.equal(saved.status, 200);
+  const updated = (await f.request('/api/routines')).body[0];
+  assert.deepEqual(updated.items.map(i => [i.text,i.done]), [['Review board',true],['Check dashboard',false]]);
+  assert.equal(updated.items[0].id, board.id);
+});
+
+test('Drift can edit an existing timer to the next clock time and persist a ready preset', async t => {
+  const f = await fixture(t, { env:{APP_TIMEZONE:'UTC'} });
+  await f.setup();
+  const created = await f.request('/api/timers', 'POST', { name:'Studio focus', type:'short', mins:25 });
+  assert.equal(created.status, 200);
+  const route = '/api/timers/' + created.body.id;
+  const edited = await f.request(route, 'PATCH', { atTime:'15:08' });
+  assert.equal(edited.status, 200);
+  assert.equal(new Date(edited.body.targetAt).toISOString().slice(11,16), '15:08');
+  assert.ok(edited.body.targetAt > Date.now());
+
+  const ready = await f.request(route, 'PATCH', { action:'reset', mins:5 });
+  assert.equal(ready.status, 200);
+  const timer = (await f.request('/api/timers')).body.find(t => t.id === created.body.id);
+  assert.equal(timer.targetAt, null);
+  assert.equal(timer.durationSec, 300);
 });

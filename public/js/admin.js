@@ -11,6 +11,7 @@ let sessionGeneration = 0;
 const contentResources = ['todos', 'timers', 'display', 'note', 'routines'];
 let contentGeneration = 0;
 let note = { text: '' }, display = {}, routines = [], noteDirty = false, displayDirty = false;
+const renderedLists = new Map();
 const readEpoch = { todos: 0, timers: 0, time: 0, calendar: 0, settings: 0, display: 0, note: 0, routines: 0 };
 const readSequence = Object.fromEntries(Object.keys(readEpoch).map(key => [key, 0]));
 // Read epochs invalidate whole-resource GETs. Only an authoritative change to the
@@ -51,7 +52,9 @@ function invalidateSession() {
   for (const operation of pending.values()) operation.controls.forEach((control, i) => control.disabled = operation.previous[i]);
   pending.clear();
   todos = []; timers = []; calendar = null; note = { text: '' }; display = {}; routines = [];
-  noteDirty = false; displayDirty = false; contentGeneration++; routineDrafts.clear();
+  noteDirty = false; displayDirty = false; calendarDirty = false; contentGeneration++; routineDrafts.clear();
+  renderedLists.clear();
+  $('cal-ics').value = '';
   $('note-text').value = ''; $('routine-list').replaceChildren();
   $('list').replaceChildren(); $('timer-list').replaceChildren();
   renderTodos(); renderTimers();
@@ -59,6 +62,7 @@ function invalidateSession() {
 const getToken = () => localStorage.getItem('admin_token');
 function msg(text) {
   $('msg').textContent = text || ''; $('msg').classList.toggle('show', !!text);
+  $('msg').dataset.tone = text?.includes('✓') ? 'success' : text && text !== 'Saving…' ? 'error' : '';
   clearTimeout(msgTimer);
   // Errors remain visible until the next action. Successful actions dismiss naturally.
   if (text && /✓/.test(text)) msgTimer = setTimeout(() => $('msg').classList.remove('show'), 3500);
@@ -82,14 +86,14 @@ async function request(url, opts = {}, protect = true) {
   try { response = await fetch(url, { ...opts, headers }); }
   catch { assertSession(stamp); throw new Error('Cannot reach server — please retry'); }
   assertSession(stamp);
-  let data;
-  try { data = await response.json(); }
-  catch { assertSession(stamp); throw new Error('Invalid server response — please retry'); }
-  assertSession(stamp);
   if (response.status === 401 && protect) {
     showLogin('Session expired — sign in again');
     const error = new Error('Session expired — sign in again'); error.sessionExpired = true; throw error;
   }
+  let data;
+  try { data = await response.json(); }
+  catch { assertSession(stamp); throw new Error('Invalid server response — please retry'); }
+  assertSession(stamp);
   if (!response.ok || data?.ok === false) {
     const error = new Error(data?.error || 'Request failed — please retry');
     error.data = data; throw error;
@@ -189,31 +193,39 @@ async function refresh() {
 function safeToRender(list, group) {
   return !(list.id === 'list' && taskListWrites.length) && !list.querySelector('[data-editing]') && !list.contains(document.activeElement) && ![...pending.keys()].some(key => key.startsWith(group));
 }
+function changedList(list, group, data) {
+  if (!safeToRender(list, group)) return false;
+  const signature = JSON.stringify(data);
+  if (renderedLists.get(list) === signature) return false;
+  renderedLists.set(list, signature);
+  return true;
+}
 function renderTodos(list = todos) {
   todos = list;
   const ul = $('list');
   renderMissedTasks();
-  if (!safeToRender(ul, 'todo:')) return;
+  if (!changedList(ul, 'todo:', list)) return;
   ul.replaceChildren();
   if (!list.length) { const li = document.createElement('li'); li.className = 'dim'; li.textContent = 'No tasks yet'; ul.append(li); }
   for (const task of list) {
     const li = document.createElement('li'); li.dataset.taskId = task.id; li.classList.toggle('done', !!task.done);
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!task.done; cb.setAttribute('aria-label', 'Mark ' + task.text + ' done');
     const text = document.createElement('span'); text.className = 'grow'; text.textContent = task.text;
-    const del = document.createElement('button'); del.className = 'ghost'; del.textContent = '✕'; del.setAttribute('aria-label', 'Delete task ' + task.text);
+    const del = document.createElement('button'); del.className = 'danger'; del.textContent = '✕'; del.setAttribute('aria-label', 'Delete task ' + task.text);
     const update = (data, apply) => { if (apply) { renderTodos(todos.map(item => item.id === task.id ? { ...data, order: item.order } : item)); li.classList.toggle('done', !!data.done); } msg('Task updated ✓'); };
     cb.onchange = () => mutate('todo:' + task.id, [...li.querySelectorAll('input,button,select')], '/api/todos/' + task.id, 'PATCH', { done: cb.checked }, update, () => cb.checked = !!(todos.find(item => item.id === task.id) || task).done);
     del.onclick = () => { if (!confirm(`Delete task "${task.text}"?`)) return; return mutate('todo:' + task.id, [...li.querySelectorAll('input,button,select')], '/api/todos/' + task.id, 'DELETE', undefined, (data, apply) => { if (apply) { renderTodos(todos.filter(item => item.id !== task.id)); li.remove(); } msg('Task deleted ✓'); }) };
     const detail = document.createElement('small'); detail.className = 'sub2';
     detail.textContent = `${(task.priority || 'normal').toUpperCase()} priority${task.dueAt ? ' · ' + dateTimeText(task.dueAt) : ''}${task.repeat && task.repeat !== 'none' ? ' · repeats ' + task.repeat : ''}`; text.append(detail);
-    const actions = taskActions(task, li, text, cb, del);
-    li.append(cb, text, actions, del); ul.append(li);
+    const actions = taskActions(task, li);
+    actions.append(del);
+    li.append(cb, text, actions); ul.append(li);
   }
 }
 function renderTimers(list = timers) {
   timers = list;
   const ul = $('timer-list');
-  if (!safeToRender(ul, 'timer:')) return;
+  if (!changedList(ul, 'timer:', list)) return;
   ul.replaceChildren();
   if (!list.length) { const li = document.createElement('li'); li.className = 'dim'; li.textContent = 'No timers yet'; ul.append(li); }
   for (const timer of list) {
@@ -223,13 +235,14 @@ function renderTimers(list = timers) {
     const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = timer.type === 'long' ? 'long' : 'short';
     const color = document.createElement('input'); color.type = 'color'; color.className = 'timer-color'; color.setAttribute('aria-label', 'Color for timer ' + timer.name);
     const confirmedColor = /^#[0-9a-fA-F]{6}$/.test(timer.color || '') ? timer.color : '#2b6cff'; color.value = confirmedColor;
-    const del = document.createElement('button'); del.className = 'ghost'; del.textContent = '✕'; del.setAttribute('aria-label', 'Delete timer ' + timer.name);
+    const del = document.createElement('button'); del.className = 'danger'; del.textContent = '✕'; del.setAttribute('aria-label', 'Delete timer ' + timer.name);
     const update = (data, apply) => { if (apply) { renderTimers(timers.map(item => item.id === timer.id ? data : item)); li.classList.toggle('done', !!data.done); } msg('Timer updated ✓'); };
     cb.onchange = () => mutate('timer:' + timer.id, [...li.querySelectorAll('input,button')], '/api/timers/' + timer.id, 'PATCH', { done: cb.checked }, update, () => cb.checked = !!(timers.find(item => item.id === timer.id) || timer).done);
     color.onchange = () => mutate('timer:' + timer.id, [...li.querySelectorAll('input,button')], '/api/timers/' + timer.id, 'PATCH', { color: color.value }, update, () => color.value = (timers.find(item => item.id === timer.id) || timer).color || confirmedColor);
     del.onclick = () => { if (!confirm(`Delete timer "${timer.name}"?`)) return; return mutate('timer:' + timer.id, [...li.querySelectorAll('input,button')], '/api/timers/' + timer.id, 'DELETE', undefined, (data, apply) => { if (apply) { renderTimers(timers.filter(item => item.id !== timer.id)); li.remove(); } msg('Timer deleted ✓'); }) };
-    const actions = timerActions(timer, li, text);
-    li.append(cb, text, tag, actions, color, del); ul.append(li);
+    const actions = timerActions(timer, li);
+    actions.append(color, del);
+    li.append(cb, text, tag, actions); ul.append(li);
   }
   tick();
 }
@@ -251,7 +264,11 @@ function tick() {
   $('dash-now').textContent = `${DashboardTime.time(now, true)}  ${DashboardTime.date(now)} · ${DashboardTime.zone} ${clockOffsetSec ? '(shifted)' : '(real time)'}`;
   for (const row of $('timer-list').children) {
     const timer = timers.find(item => item.id === row.dataset.timerId);
-    if (timer) row.querySelector('.timer-description').textContent = `${timer.name} — ${leftText(timer)}`;
+    if (!timer) continue;
+    const description = row.querySelector('.timer-description');
+    const text = `${timer.name} — ${leftText(timer)}`;
+    if (description.textContent !== text) description.textContent = text;
+    row.querySelector('.timer-restart').hidden = timer.type !== 'short' || !timer.durationSec || timer.targetAt > DashboardTime.now() && !timer.done;
   }
 }
 function renderTime(time) {
@@ -263,14 +280,18 @@ function renderCalendar(cal) {
   calendar = cal;
   const status = $('cal-status'), next = $('cal-next');
   const stale = DashboardTime.stale(cal, 20 * 60000);
-  status.className = !cal?.configured || cal.error || stale ? 'data-warning' : 'ok-dot';
-  status.textContent = !cal?.configured ? 'Not connected' : cal.error ? 'Refresh failed · saved URL will retry; cached data may be stale' : stale ? 'Stale · refreshing' : 'Connected';
-  next.replaceChildren(); next.style.display = cal?.next ? 'block' : 'none';
-  if (cal?.next) {
-    const title = document.createElement('b'); title.textContent = `Next: ${cal.next.summary}`;
+  status.className = `hint ${!cal?.configured || cal.error || stale ? 'data-warning' : 'ok-dot'}`;
+  const connection = !cal?.configured ? 'Not connected' : cal.error ? 'Refresh failed · showing cached events when available' : stale ? 'Stale · refreshing' : 'Connected';
+  if (status.textContent !== connection) status.textContent = connection;
+  next.style.display = cal?.next ? 'block' : 'none';
+  if (!cal?.next) { next.replaceChildren(); return; }
+  const titleText = `Next event · ${cal.next.summary}`;
+  const detail = `${cal.next.allDay ? 'All day' : DashboardTime.time(cal.next.startMs)} · ${DashboardTime.date(cal.next.startMs)}` + (cal.next.location ? ' · ' + cal.next.location : '');
+  if (next.textContent !== titleText + detail) {
+    const title = document.createElement('b'); title.textContent = titleText;
     const sub = document.createElement('div'); sub.className = 'hint';
-    sub.textContent = `${cal.next.allDay ? 'All day' : DashboardTime.time(cal.next.startMs)} · ${DashboardTime.date(cal.next.startMs)}` + (cal.next.location ? ' · ' + cal.next.location : '');
-    next.append(title, sub);
+    sub.textContent = detail;
+    next.replaceChildren(title, sub);
   }
 }
 function subscribe() {
@@ -287,10 +308,20 @@ function subscribe() {
     for (const [resource, render] of Object.entries({ note: renderNote, display: renderDisplay, routines: renderRoutines })) if (snapshot[resource] !== undefined) commitResource(resource, () => render(snapshot[resource]), snapshot[resource]);
   });
   for (const [resource, render] of Object.entries({ todos: renderTodos, timers: renderTimers, time: renderTime, calendar: renderCalendar, note: renderNote, display: renderDisplay, routines: renderRoutines })) listen(resource, data => commitResource(resource, () => render(data), data));
-  stream.addEventListener('error', () => { if (active()) $('admin-sync').textContent = 'Server reconnecting…'; });
-  stream.addEventListener('open', () => { if (active()) $('admin-sync').textContent = 'Live updates connected'; });
+  const connection = (text, state) => {
+    if (!active()) return;
+    $('admin-sync').textContent = text;
+    $('admin-sync').className = `pill ${state}`;
+  };
+  connection('Connecting', '');
+  stream.addEventListener('error', () => connection('Reconnecting', 'bad'));
+  stream.addEventListener('open', () => connection('Live', 'ok'));
 }
-function showPanel() { invalidateSession(); authenticated = true; showScreen('panel'); subscribe(); return refresh(); }
+function showPanel() {
+  invalidateSession(); authenticated = true; showScreen('panel'); subscribe();
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView?.();
+  return refresh();
+}
 async function authenticate(setup) {
   const prefix = setup ? 'setup' : 'login', button = $(prefix + '-btn');
   if (button.disabled) return;
@@ -359,8 +390,8 @@ function setTimerType(type) {
   }
 }
 $('type-long').onclick = () => setTimerType('long'); $('type-short').onclick = () => setTimerType('short');
-const timerButtons = ['tm-long-set', 'tm-date-set', 'tm-short-start', 'tm-at-start'].map($);
-function createTimer(button, fields) {
+const timerButtons = ['tm-long-set', 'tm-short-start'].map($);
+function createTimer(fields) {
   const name = $('tm-name').value.trim();
   if (!name) { msg('Give the timer a name first'); return; }
   if (Object.values(fields).some(value => value === '')) { msg('Enter the timer date or time first'); return; }
@@ -368,10 +399,8 @@ function createTimer(button, fields) {
     if (apply) renderTimers([...timers.filter(item => item.id !== data.id), data]); msg('Timer created ✓');
   });
 }
-$('tm-long-set').onclick = () => createTimer('tm-long-set', $('tm-long-method').value === 'days' ? { type: 'long', days: $('tm-days').value } : { type: 'long', date: $('tm-date').value ? $('tm-date').value + 'T23:59:59' : '' });
-$('tm-date-set').onclick = () => createTimer('tm-date-set', { type: 'long', date: $('tm-date').value ? $('tm-date').value + 'T23:59:59' : '' });
-$('tm-short-start').onclick = () => createTimer('tm-short-start', $('tm-short-method').value === 'duration' ? { type: 'short', hours: $('tm-h').value, mins: $('tm-m').value } : { type: 'short', atTime: $('tm-at').value });
-$('tm-at-start').onclick = () => createTimer('tm-at-start', { type: 'short', atTime: $('tm-at').value });
+$('tm-long-set').onclick = () => createTimer($('tm-long-method').value === 'days' ? { type: 'long', days: $('tm-days').value } : { type: 'long', date: $('tm-date').value ? $('tm-date').value + 'T23:59:59' : '' });
+$('tm-short-start').onclick = () => createTimer($('tm-short-method').value === 'duration' ? { type: 'short', hours: $('tm-h').value, mins: $('tm-m').value } : { type: 'short', atTime: $('tm-at').value });
 for (const [id, render] of [['list', renderTodos], ['timer-list', renderTimers], ['routine-list', renderRoutines]]) {
   $(id).addEventListener('focusout', () => { const stamp = sessionStamp(); setTimeout(() => { if (currentSession(stamp)) render(); }, 0); });
 }
@@ -391,12 +420,21 @@ function localInputValue(ms) {
 }
 const adminGrid = document.querySelector('#panel .grid'), adminCards = [...adminGrid.children];
 const adminColumns = ['left', 'right'].map(() => { const el = document.createElement('div'); el.className = 'admin-column'; return el; });
-const adminDesktop = matchMedia('(min-width: 861px)');
+const adminDesktop = matchMedia('(min-width: 1140px)');
 function arrangeAdminCards() {
+  const focused = adminGrid.contains(document.activeElement) ? document.activeElement : null;
   if (adminDesktop.matches) { adminGrid.replaceChildren(...adminColumns); adminCards.forEach(card => adminColumns[card.dataset.column === 'left' ? 0 : 1].append(card)); }
   else adminGrid.replaceChildren(...adminCards);
+  focused?.focus({ preventScroll: true });
 }
 adminDesktop.addEventListener?.('change', arrangeAdminCards); arrangeAdminCards();
+function highlightSection() {
+  for (const link of document.querySelectorAll('.toc a')) {
+    if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', highlightSection); highlightSection();
 function editRow(row, fields, saveAction, cancelAction) {
   row.dataset.editing = 'true';
   const editor = document.createElement('div'); editor.className = 'row'; editor.style.width = '100%';
@@ -423,7 +461,7 @@ function updateTask(task, body, controls = [], done) {
     done?.(); renderTodos(); msg('Task updated ✓');
   });
 }
-function taskActions(task, li, text, cb, del) {
+function taskActions(task, li) {
   const actions = document.createElement('div'); actions.className = 'item-actions';
   const up = actionButton('↑', `Move ${task.text} up`, () => updateTask(task, { action: 'up' }, [...li.querySelectorAll('button,input,select')]));
   const down = actionButton('↓', `Move ${task.text} down`, () => updateTask(task, { action: 'down' }, [...li.querySelectorAll('button,input,select')]));
@@ -448,7 +486,7 @@ function taskActions(task, li, text, cb, del) {
 function renderMissedTasks() {
   const missed = todos.filter(task => !task.done && (!task.repeat || task.repeat === 'none') && task.dueAt && task.dueAt < DashboardTime.now());
   $('missed-tasks').hidden = !missed.length;
-  const list = $('missed-list'); if (!safeToRender(list, 'todo:')) return; list.replaceChildren();
+  const list = $('missed-list'); if (!changedList(list, 'todo:', missed)) return; list.replaceChildren();
   missed.forEach(task => {
     const li = document.createElement('li'), name = document.createElement('span'); li.dataset.taskId = task.id; name.className = 'grow'; name.textContent = `${task.text} · Was due ${dateTimeText(task.dueAt)}`;
     const buttons = document.createElement('div'); buttons.className = 'item-actions';
@@ -458,7 +496,7 @@ function renderMissedTasks() {
     li.append(name, buttons); list.append(li);
   });
 }
-function timerActions(timer, li, text) {
+function timerActions(timer, li) {
   const box = document.createElement('div'); box.className = 'item-actions';
   const update = (body, controls, done) => mutate('timer:' + timer.id, controls, '/api/timers/' + timer.id, 'PATCH', body, (data, apply) => {
     if (apply) timers = timers.map(item => item.id === timer.id ? data : item); done?.(); renderTimers(); msg('Timer updated ✓');
@@ -475,7 +513,7 @@ function timerActions(timer, li, text) {
     }, renderTimers);
   });
   const restart = actionButton('Restart', `Restart ${timer.name}`, () => update({ targetAt: DashboardTime.now() + timer.durationSec * 1000 }, [...li.querySelectorAll('input,button')]));
-  restart.hidden = timer.type !== 'short' || !timer.durationSec || timer.targetAt > DashboardTime.now() && !timer.done;
+  restart.classList.add('timer-restart');
   box.append(pause, edit, restart); return box;
 }
 function showTodoDueFields() {
@@ -513,7 +551,8 @@ function routinePeriod(repeat) {
   const monday = new Date(day + 'T12:00:00Z'); monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7); return monday.toISOString().slice(0, 10);
 }
 function renderRoutines(data = routines) {
-  routines = (data || []).map(routine => ({ ...routine, items: routine.items.map(item => ({ ...item, done: typeof item.done === 'boolean' ? item.done : item.doneOn === routinePeriod(routine.repeat) })) })); const box = $('routine-list'); if (!safeToRender(box, 'routines') || box.querySelector('[data-editing]')) return;
+  routines = (data || []).map(routine => ({ ...routine, items: routine.items.map(item => ({ ...item, done: typeof item.done === 'boolean' ? item.done : item.doneOn === routinePeriod(routine.repeat) })) }));
+  const box = $('routine-list'); if (!changedList(box, 'routines', routines)) return;
   box.replaceChildren();
   if (!routines.length) { const empty = document.createElement('p'); empty.className = 'hint'; empty.textContent = 'No routines yet'; box.append(empty); }
   routines.forEach(routine => {
@@ -621,6 +660,7 @@ $('import-file').onchange = async () => {
     try {
       await request('/api/import', { method: 'POST', body: JSON.stringify(data) }); assertSession(stamp);
       noteDirty = false; displayDirty = false; routineDrafts.clear();
+      renderedLists.clear();
       $('list').replaceChildren(); $('timer-list').replaceChildren(); $('routine-list').replaceChildren();
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       contentResources.forEach(advanceResource); pending.delete('import'); await refresh(); msg('Data imported ✓');

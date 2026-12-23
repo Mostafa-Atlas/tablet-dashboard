@@ -9,3 +9,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 coverage/
+android/.gradle/
+android/local.properties
+android/**/build/

@@ -1,0 +1,139 @@
+/* The dashboard sizes the row from the original tile's intrinsic content. */
+.feature-row .card.crest-slot {
+  isolation: isolate;
+  border-color: #4e4962;
+  background: linear-gradient(106deg, #24273e 2%, #313250 44%, #45405d 73%, #5c4a68);
+  color: #fff7ef;
+  box-shadow: inset 0 1px #e3d5f108;
+}
+.crest-footprint { display: contents; visibility: hidden; }
+.crest-footprint .signal-plot::before, .crest-footprint .signal-plot::after { content: none; }
+.feature-row .voice .crest {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  container: evening-crest / size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+.crest .sunset {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.crest .sun-disc {
+  position: absolute;
+  left: 81%;
+  top: 39%;
+  width: 14.5%;
+  aspect-ratio: 1;
+  height: auto;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+.crest .threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+.crest .threads path { vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.crest .crest-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: clamp(17px, 1.45vw, 23px);
+}
+.crest .emblem {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 10px;
+  color: #f3cea5;
+  border: 1px solid #615c72;
+  background: #ffffff0b;
+}
+.crest .copy { display: grid; gap: 6px; max-width: 70%; }
+.voice .crest h2 {
+  font-size: clamp(24px, 2.25vw, 34px);
+  font-weight: 550;
+  letter-spacing: -.058em;
+  line-height: 1.05;
+}
+.voice .crest .copy p { max-width: 24ch; margin: 0; font-size: 13px; color: #e9e4f1; }
+.large .voice .crest .copy p { font-size: 19px; }
+.crest .voice-shortcuts { gap: 2px 8px; max-width: 100%; }
+.voice .crest .voice-shortcuts a {
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+.voice .crest .voice-shortcuts .btn svg { width: 15px; height: 15px; }
+.voice .crest .voice-shortcuts .btn { background: #f3cea5; color: #3f365c; }
+.voice .crest .voice-shortcuts .btn:hover { background: #ffdcba; }
+.voice .crest .panel-shortcut {
+  background: #313250;
+  color: #fff7ef;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.voice .crest .voice-shortcuts .panel-shortcut { padding: 5px 6px; gap: 3px; }
+.voice .crest .voice-shortcuts a:focus-visible { outline: 2px solid #fff7ef; outline-offset: 3px; }
+.voice .crest .voice-shortcuts a, .voice .crest .voice-shortcuts a svg { transform: none; }
+
+@container evening-crest (max-width: 300px) {
+  .crest .crest-content { padding-inline: 14px; }
+  .voice .crest h2 { font-size: 23px; }
+  .crest .copy { max-width: 73%; }
+  .crest .voice-shortcuts { column-gap: 4px; }
+  .voice .crest .voice-shortcuts a { padding-inline: 11px; }
+  .voice .crest .voice-shortcuts .panel-shortcut { padding-inline: 3px; }
+}
+@container evening-crest (max-width: 260px) or (max-height: 170px) {
+  .crest .crest-content {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+  }
+  .crest .copy { display: contents; }
+  .crest .emblem { width: 24px; height: 24px; border-radius: 8px; }
+  .voice .crest h2 { grid-area: 1 / 2; }
+  .crest p, .crest .voice-shortcuts { grid-column: 1 / -1; }
+  .voice .crest .copy p { max-width: 75%; }
+}
+@media (max-width: 630px) {
+  .crest .crest-content { padding-block: 14px; gap: 7px; }
+  .crest .copy { gap: 4px; }
+  .crest .emblem { width: 26px; height: 26px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes evening-crest-drift {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  .crest .threads { animation: evening-crest-drift 10s ease-in-out infinite; }
+}
+@media (forced-colors: active) {
+  .feature-row .card.crest-slot { border-color: CanvasText; }
+  .crest .sunset { opacity: .18; }
+  .voice .crest .voice-shortcuts a { border: 1px solid LinkText; }
+}

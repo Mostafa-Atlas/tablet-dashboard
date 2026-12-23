@@ -4,142 +4,62 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dashboard Admin</title>
-<link rel="stylesheet" href="css/style.css" />
-<style>
-  body{overflow:auto;background:radial-gradient(1000px 500px at 50% -10%,#15151d 0%,#0b0b0e 60%)}
-  .shell{max-width:1080px;margin:0 auto;padding:20px 18px 80px}
-  /* header */
-  .appbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;
-    padding:14px 18px;margin:0 0 20px;background:rgba(13,13,17,.92);backdrop-filter:blur(8px);
-    border-bottom:1px solid var(--line)}
-  .appbar .brand{font-size:19px;font-weight:800;flex:1}
-  .appbar .brand small{display:block;font-size:12px;font-weight:400;color:var(--dim)}
-  .btn-link{color:#8ab4ff;text-decoration:none;font-size:14px;padding:9px 12px;border-radius:10px}
-  .btn-link:hover{background:#1b1b22}
-  /* grid of cards */
-  .grid{display:flex;align-items:flex-start;gap:16px}
-  .admin-column{display:flex;flex:1;min-width:0;flex-direction:column;gap:16px}
-  @media (max-width:860px){.grid{flex-direction:column}.grid>.card{width:100%}}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;
-    box-shadow:0 8px 28px rgba(0,0,0,.35);width:100%}
-  .card > h2{margin:0 0 6px;font-size:17px;font-weight:700;letter-spacing:.02em;color:var(--txt)}
-  .card .hint{margin:0 0 12px;font-size:13px;color:var(--dim)}
-  /* inputs + buttons */
-  input,select,button,textarea{font-size:16px;min-height:44px;padding:10px 13px;border-radius:12px;border:1px solid #333;background:#101014;color:#fff}
-  textarea{width:100%;resize:vertical;font-family:inherit;line-height:1.4}
-  input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}
-  input[type="checkbox"]{width:24px;height:24px;min-height:24px;accent-color:var(--good);padding:0;flex:none;cursor:pointer}
-  button{background:var(--accent);border-color:var(--accent);cursor:pointer;font-weight:600;transition:filter .15s,transform .05s}
-  button:hover{filter:brightness(1.12)} button:active{transform:scale(.98)}
-  button:disabled{opacity:.6;cursor:wait}
-  button.ghost{background:#1c1c22;border-color:#333;font-weight:500}
-  button.ghost.on{border-color:var(--accent);color:#8ab4ff;background:rgba(43,108,255,.12)}
-  button.danger{background:transparent;border-color:rgba(255,93,93,.5);color:#ff9a9a;padding:8px 11px}
-  .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;align-items:end} .row input:not([type="checkbox"]),.row select{flex:1;min-width:0} .row button{white-space:nowrap}
-  .field{display:flex;flex:1;min-width:170px;flex-direction:column;gap:6px}
-  .field label,.field-label{font-size:13px;font-weight:600;color:var(--txt)}
-  .check-row{display:flex;align-items:center;gap:10px;min-height:44px}
-  .check-row label{cursor:pointer}
-  .item-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-  .item-actions button{min-width:44px;padding:8px 10px}
-  .item-actions select{max-width:110px}
-  #missed-tasks{margin:18px 0 14px;padding:14px;border:1px solid rgba(255,176,46,.4);border-radius:14px;background:rgba(255,176,46,.06)}
-  #missed-tasks h3{margin:0 0 5px;font-size:16px;color:#ffd495}
-  #missed-list .missed-item{align-items:flex-start}
-  #missed-list .item-actions{width:100%;margin-top:6px}
-  #missed-list .item-actions button{flex:1}
-  .presets{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-  .presets button{flex:1;min-width:95px}
-  @media(max-width:540px){.row>.field{flex-basis:100%}.row>button{flex:1}.appbar{flex-wrap:wrap}.appbar .brand{flex-basis:100%}}
-  /* segmented type picker */
-  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
-  /* lists */
-  ul.items{list-style:none;margin:6px 0 0;padding:0}
-  ul.items li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:11px 10px;border:1px solid transparent;border-radius:12px}
-  ul.items li:nth-child(odd){background:#101015}
-  ul.items li:hover{border-color:var(--line)}
-  ul.items .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  ul.items li.done .grow{opacity:.5;text-decoration:line-through}
-  ul.items .sub2{display:block;font-size:12px;color:var(--dim);text-decoration:none}
-  .tag{flex:none;font-size:11px;padding:4px 10px;border:1px solid #333;border-radius:99px;color:#9a9aa5}
-  .empty{padding:14px;text-align:center;color:var(--dim);font-size:14px}
-  .routine-editor{padding:12px;border:1px solid var(--line);border-radius:12px;margin:10px 0;background:#101014}
-  .routine-editor .row{align-items:center}
-  .routine-editor .row input{flex:1;min-width:130px}
-  /* auth cards */
-  #login-card,#setup-card{max-width:400px;margin:12vh auto 0;padding:32px;background:var(--card);
-    border:1px solid var(--line);border-radius:20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5)}
-  #login-card h1,#setup-card h1{margin:0 0 4px;font-size:24px}
-  #login-card input,#setup-card input{width:100%;margin:8px 0}
-  #login-card button,#setup-card button{width:100%;margin-top:10px}
-  #login-err,#setup-err{color:#ff9a9a;min-height:20px;font-size:14px}
-  #login-card,#panel{display:none}
-  #setup-card{display:none}
-  /* toast */
-  #msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;
-    background:#1d2b1d;border:1px solid rgba(53,208,127,.5);color:#bdf0d2;padding:12px 20px;border-radius:14px;
-    font-size:14px;transition:opacity .25s,transform .25s;z-index:50;max-width:90vw}
-  #msg.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  .now-line{font-size:15px;background:#101014;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
-  .now-line b{font-variant-numeric:tabular-nums}
-  details.howto{margin-top:10px;font-size:13px;color:var(--dim)}
-  details.howto summary{cursor:pointer;color:#8ab4ff}
-  details.howto ol{margin:8px 0;padding-left:20px}
-  .ok-dot{color:var(--good)} .bad-dot{color:var(--bad)}
-  #login-card label,#setup-card label{display:block;text-align:left;font-size:13px;color:var(--dim);margin:8px 0 0}
-  .toc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
-  .toc a{font-size:13px;color:#bcd2ff;text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:8px 14px;background:#141419;min-height:44px;display:inline-flex;align-items:center}
-  .toc a:hover,.toc a:focus-visible{border-color:var(--accent)}
-  section.card{scroll-margin-top:84px}
-  .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-</style>
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="stylesheet" href="/css/admin.css" />
 </head>
-<body>
+<body class="admin">
 
 <!-- First boot: create the admin account -->
 <div class="shell" id="setup-shell" style="display:none">
-  <div id="setup-card" style="display:block">
-    <h1>Welcome</h1>
-    <p class="hint">Create your admin account to control the dashboard</p>
+  <div id="setup-card" class="auth-card">
+    <a class="brand" href="/classic"><span class="brand-mark" aria-hidden="true"></span>Tablet dashboard</a>
+    <h1>Create an admin account</h1>
+    <p class="hint">Use this account to manage your display and connect voice.</p>
     <label for="setup-user">Username</label><input id="setup-user" placeholder="Choose a username" autocomplete="username" />
     <label for="setup-pass">Password (at least 6 characters)</label><input id="setup-pass" type="password" autocomplete="new-password" />
     <label for="setup-pass2">Repeat password</label><input id="setup-pass2" type="password" autocomplete="new-password" />
     <button id="setup-btn">Create account</button>
     <p id="setup-err" role="alert"></p>
-    <p><a class="btn-link" href="/">← back to display</a></p>
+    <p><a class="btn-link" href="/classic">← Back to display</a></p>
   </div>
 </div>
 
 <!-- Login -->
 <div class="shell" id="login-shell" style="display:none">
-  <div id="login-card" style="display:block">
-    <h1>Admin</h1>
-    <p class="hint">Sign in to control the dashboard</p>
+  <div id="login-card" class="auth-card">
+    <a class="brand" href="/classic"><span class="brand-mark" aria-hidden="true"></span>Tablet dashboard</a>
+    <h1>Sign in to admin</h1>
+    <p class="hint">Manage the display, tasks, timers, and connections.</p>
     <label for="login-user">Username</label><input id="login-user" autocomplete="username" />
     <label for="login-pass">Password</label><input id="login-pass" type="password" autocomplete="current-password" />
     <button id="login-btn">Sign in</button>
     <p id="login-err" role="alert"></p>
-    <p><a class="btn-link" href="/">← back to display</a></p>
+    <p><a class="btn-link" href="/classic">← Back to display</a></p>
   </div>
 </div>
 
 <!-- Control panel -->
-<div id="panel">
-  <div class="appbar">
-    <span id="admin-sync" role="status"></span><div class="brand">Control<small>tablet dashboard</small></div>
-    <a class="btn-link" href="/">Display</a>
-    <button id="logout-btn" class="ghost">Log out</button>
-  </div>
-  <div class="shell">
-    <nav class="toc" aria-label="Sections">
-      <a href="#sec-todos">Tasks</a><a href="#sec-note">Note</a><a href="#sec-routines">Routines</a><a href="#sec-timers">Timers</a><a href="#sec-sound">Sound</a><a href="#sec-time">Time</a><a href="#sec-cal">Calendar</a><a href="#sec-display">Display</a><a href="#sec-data">Backup</a>
+<div id="panel" style="display:none">
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="/classic/admin"><span class="brand-mark" aria-hidden="true"></span>Tablet admin</a>
+      <div class="appbar-actions"><span id="admin-sync" class="pill" role="status">Connecting</span>
+        <a class="control control-quiet" href="/classic">Open display</a>
+        <button id="logout-btn" class="ghost">Sign out</button></div>
+    </div>
+  </header>
+  <div class="shell admin-layout">
+    <nav class="toc" aria-label="Admin sections">
+      <a href="#sec-todos">Tasks</a><a href="#sec-timers">Timers</a><a href="#sec-note">Pinned note</a><a href="#sec-routines">Routines</a><a href="#sec-display">Display</a><a href="#sec-voice">ChatGPT voice</a><a href="#sec-cal">Calendar</a><a href="#sec-time">Clock</a><a href="#sec-sound">Alarm sound</a><a href="#sec-data">Backup</a>
     </nav>
+    <main class="admin-content">
+      <h1>Dashboard settings</h1>
     <div class="grid">
 
       <section class="card" data-column="left" id="sec-todos">
-        <h2>To-Do</h2>
+        <h2>Tasks</h2>
         <p class="hint">Due tasks join the Today timeline. Set a priority and optional reminder time.</p>
-        <div class="row"><div class="field"><label for="todo-text">New task</label><input id="todo-text" placeholder="What needs doing?" /></div>
+        <div class="row"><div class="field"><label for="todo-text">New task</label><input id="todo-text" placeholder="What needs doing?" maxlength="200" /></div>
           <div class="field"><label for="todo-repeat">Repeat</label><select id="todo-repeat"><option value="none">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></div>
           <div class="field"><label for="todo-priority">Priority</label><select id="todo-priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></div></div>
         <div class="row"><div class="field" id="todo-date-wrap"><label for="todo-due-date">Due date and time</label><input id="todo-due-date" type="datetime-local" /></div>
@@ -160,7 +80,7 @@
       <section class="card" data-column="right" id="sec-routines">
         <h2>Routine checklists</h2>
         <p class="hint">Check off steps here. Daily and weekly routines reset automatically.</p>
-        <div class="row"><div class="field"><label for="routine-name">New routine</label><input id="routine-name" placeholder="Morning routine" /></div>
+        <div class="row"><div class="field"><label for="routine-name">New routine</label><input id="routine-name" placeholder="Morning routine" maxlength="80" /></div>
           <div class="field"><label for="routine-repeat">Reset</label><select id="routine-repeat"><option value="daily">Daily</option><option value="weekly">Weekly</option></select></div>
           <button id="routine-add">Add routine</button></div>
         <div id="routine-list"></div>
@@ -168,9 +88,9 @@
 
       <section class="card" data-column="left" id="sec-timers">
         <h2>New timer</h2>
-        <p class="hint">Every timer has a name — long counts days, short counts today</p>
-        <div class="row"><div class="field"><label for="tm-name">Timer name</label><input id="tm-name" placeholder="E.g. Exams or Gym" /></div>
-          <div class="field"><label for="tm-color">Color</label><input id="tm-color" type="color" value="#2b6cff" style="width:72px;padding:4px;cursor:pointer" /></div></div>
+        <p class="hint">Use a long timer for a target date or a short timer for a duration or clock time.</p>
+        <div class="row"><div class="field"><label for="tm-name">Timer name</label><input id="tm-name" placeholder="e.g. Tea break" maxlength="60" /></div>
+          <div class="field"><label for="tm-color">Color</label><input id="tm-color" type="color" value="#2b6cff" class="timer-color" /></div></div>
         <div class="seg">
           <button id="type-long" class="ghost on" aria-pressed="true">Long timer</button>
           <button id="type-short" class="ghost" aria-pressed="false">Short timer</button>
@@ -179,7 +99,7 @@
           <div class="row"><div class="field"><label for="tm-long-method">Set by</label><select id="tm-long-method"><option value="days">Days from now</option><option value="date">Target date</option></select></div></div>
           <div class="row" id="long-days-row"><div class="field"><label for="tm-days">Days from now</label><input id="tm-days" type="number" value="12" min="1" /></div></div>
           <div class="row" id="long-date-row" hidden><div class="field"><label for="tm-date">Target date</label><input id="tm-date" type="date" /></div></div>
-          <p class="hint" id="long-preview"></p><button id="tm-date-set" hidden>Set target date</button><button id="tm-long-set">Create long timer</button>
+          <p class="hint" id="long-preview"></p><button id="tm-long-set">Create long timer</button>
         </div>
         <div id="short-inputs" style="display:none">
           <div class="row"><div class="field"><label for="tm-short-method">Set by</label><select id="tm-short-method"><option value="duration">Duration</option><option value="time">Clock time</option></select></div></div>
@@ -187,12 +107,12 @@
             <div class="row"><div class="field"><label for="tm-h">Hours</label><input id="tm-h" type="number" value="0" min="0" max="12" /></div>
               <div class="field"><label for="tm-m">Minutes</label><input id="tm-m" type="number" value="25" min="0" max="59" /></div></div></div>
           <div class="row" id="short-time-row" hidden><div class="field"><label for="tm-at">Clock time</label><input id="tm-at" type="time" /></div></div>
-          <p class="hint" id="short-preview"></p><button id="tm-at-start" hidden>Start at time</button><button id="tm-short-start">Create short timer</button>
+          <p class="hint" id="short-preview"></p><button id="tm-short-start">Create short timer</button>
         </div>
       </section>
 
-      <section class="card" data-column="right">
-        <h2>All timers</h2>
+      <section class="card" data-column="left" id="sec-timer-list">
+        <h2>Manage timers</h2>
         <p class="hint">Pause, resume, rename, recolor, or mark a timer done.</p>
         <ul class="items" id="timer-list"></ul>
       </section>
@@ -206,7 +126,7 @@
 
       <section class="card" data-column="right" id="sec-time">
         <h2>Dashboard time</h2>
-        <p class="hint">Shifts only the kiosk clock — timers keep real time</p>
+        <p class="hint">The time override applies only to the clock. Timers follow real time.</p>
         <div class="now-line">Now showing: <b id="dash-now">—</b></div>
         <div class="row"><div class="field"><label for="tm-datetime">Date and time to display</label><input id="tm-datetime" type="datetime-local" /></div><button id="time-set">Set display time</button></div>
         <div class="row"><button id="time-reset" class="ghost">Reset to real time</button></div>
@@ -214,7 +134,7 @@
 
       <section class="card" data-column="right" id="sec-cal">
         <h2>Google Calendar</h2>
-        <p class="hint">Tablet shows your next event · <span id="cal-status"><span class="bad-dot">●</span> not connected</span></p>
+        <p class="hint" id="cal-status" role="status">Checking connection…</p>
         <div class="row"><div class="field"><label for="cal-ics">Private ICS / iCal URL</label><input id="cal-ics" type="url" placeholder="https://…" /></div><button id="cal-save">Connect</button></div>
         <div class="row"><button id="cal-clear" class="ghost">Disconnect</button></div>
         <div class="now-line" id="cal-next" style="display:none"></div>
@@ -230,7 +150,7 @@
 
       <section class="card" data-column="right" id="sec-display">
         <h2>Tablet display</h2>
-        <p class="hint">Preview changes on the tablet as soon as you save.</p>
+        <p class="hint">Changes appear on the tablet after you save.</p>
         <div class="row"><div class="field"><label for="display-mode">Layout</label><select id="display-mode"><option value="overview">Overview</option><option value="focus">Focus on today and timers</option></select></div>
           <div class="field"><label for="display-text">Text size</label><select id="display-text"><option value="normal">Normal</option><option value="large">Large</option></select></div></div>
         <div class="check-row"><input id="show-calendar" type="checkbox" checked /><label for="show-calendar">Show calendar</label></div>
@@ -245,19 +165,34 @@
         <button id="display-save">Save display settings</button>
       </section>
 
+      <section class="card" data-column="left" id="sec-voice">
+        <h2>ChatGPT voice</h2>
+        <p class="hint">Enable the wake phrase in the ChatGPT tab. Say “ChatGPT” to slide into that view, then wait for the official app to start listening before asking your question.</p>
+        <details class="howto">
+          <summary>Android setup</summary>
+          <p>Use the Android dashboard launcher or Fully Kiosk PLUS for automatic app launch. In ChatGPT, turn on <strong>Settings → Voice → Start with Voice</strong>. Use <strong>Share → Tablet Dashboard</strong> on a generated image to display it in the launcher’s Visuals panel.</p>
+        </details>
+        <details class="howto">
+          <summary>iPad setup</summary>
+          <p>Create a shortcut named <strong>Dashboard Voice</strong> that opens the dashboard URL ending in <code>#chatgpt</code>, then runs ChatGPT’s <strong>Start voice conversation</strong> action. Assign “ChatGPT” to it in <strong>Settings → Accessibility → Vocal Shortcuts</strong>.</p>
+        </details>
+        <div class="row"><a class="control control-quiet" href="/#chatgpt">Open ChatGPT tab</a></div>
+      </section>
+
       <section class="card" data-column="right" id="sec-data">
         <h2>Data and agent</h2>
         <p class="hint">Export includes tasks, timers, note, routines, and display settings. Import replaces those items and keeps your account and calendar connection.</p>
         <div class="row"><button id="export-btn">Export JSON</button><button id="import-btn" class="ghost">Import JSON</button><input id="import-file" type="file" accept="application/json,.json" class="visually-hidden" aria-label="Choose dashboard export to import" /></div>
-        <p class="hint">Only the configured reporting machine may send PC stats — no token needed.</p>
+        <p class="hint">PC stats come from the machine configured by <code>PC_ALLOW_IP</code>.</p>
       </section>
 
     </div>
+    </main>
   </div>
 </div>
 
 <div id="msg" role="status" aria-live="polite"></div>
-<script src="js/common.js"></script>
-<script src="js/admin.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/admin.js"></script>
 </body>
 </html>

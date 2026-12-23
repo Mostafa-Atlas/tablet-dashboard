@@ -1,0 +1,258 @@
+/* Sunset ink, graph paper and engraved lines from the focus landscape. */
+:root {
+  --rose-ink: #965568;
+  --apricot-ink: #995b3b;
+  --field-line: #625e9d1c;
+  --card-wash: #f2f0fb;
+  --warm-wash: #fbede3;
+  --edge-light: #ffffffc4;
+  --lift: 0 3px 8px -6px #302c613e, 0 12px 30px -23px #302c6166;
+  --ease-out: cubic-bezier(.2,.7,.25,1);
+}
+:root[data-theme="dark"] {
+  --rose-ink: #e7a9b5;
+  --apricot-ink: #ecb895;
+  --field-line: #bcb2e51a;
+  --card-wash: #26283f;
+  --warm-wash: #352c38;
+  --edge-light: #ffffff0b;
+  --lift: 0 8px 20px -15px #02030be6;
+}
+body {
+  background: radial-gradient(ellipse 66% 430px at 12% 0, #d7d1f657, transparent),
+    radial-gradient(ellipse 44% 450px at 96% 28%, #f5d9cd55, transparent), var(--paper);
+}
+[data-theme="dark"] body {
+  background: radial-gradient(ellipse 70% 500px at 15% 0, #3733506e, transparent),
+    radial-gradient(ellipse 52% 500px at 98% 20%, #5b40482e, transparent), var(--paper);
+}
+.topbar { box-shadow: inset 0 1px var(--edge-light); }
+.top-inner .brand svg { filter: drop-shadow(0 2px 3px #36316622); }
+#mode-nav a[aria-current] { box-shadow: inset 0 1px var(--edge-light), 0 2px 5px #33305f22; }
+.mast .eyebrow, .admin-mast .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: .16em;
+}
+.mast .eyebrow::before, .admin-mast .eyebrow::before {
+  content: "";
+  width: 23px;
+  height: 7px;
+  background: repeating-linear-gradient(110deg, var(--accent) 0 2px, transparent 2px 5px);
+}
+.mast h1 span {
+  font-weight: 400;
+  font-size: .94em;
+  letter-spacing: -.055em;
+  white-space: nowrap;
+}
+.time-now {
+  grid-template-columns: auto auto;
+  column-gap: 13px;
+  align-items: center;
+}
+.time-now small, .time-now time { grid-column: 2; }
+.time-now small { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; font-weight: 650; }
+.clock-dial {
+  position: relative;
+  grid-row: 1 / 3;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 2px, transparent 2.5px),
+    radial-gradient(circle, var(--surface) 56%, transparent 58%),
+    repeating-conic-gradient(var(--muted) 0 1.5deg, transparent 2deg 30deg), var(--surface);
+  box-shadow: inset 0 0 0 3px var(--surface), var(--lift);
+}
+.clock-dial::before, .clock-dial::after {
+  content: "";
+  position: absolute;
+  bottom: 50%;
+  left: calc(50% - 1px);
+  width: 2px;
+  border-radius: 2px;
+  transform-origin: 50% 100%;
+}
+.clock-dial::before { height: 24%; background: var(--accent-deep); transform: rotate(var(--hour-angle)); }
+.clock-dial::after { height: 34%; background: var(--rose-ink); transform: rotate(var(--minute-angle)); }
+
+.card, .summary, [data-theme="dark"] .card:not(.scenic), [data-theme="dark"] .summary {
+  box-shadow: inset 0 1px var(--edge-light), var(--lift);
+}
+.card:is(.agenda,.queue,.pc,.preview,.routine-card), .summary {
+  background-image: linear-gradient(125deg, transparent 55%, var(--card-wash));
+}
+/* Keep a distinct color for selected-day and filled primary controls in both themes. */
+.card-head h2 svg, .summary-icon {
+  border-radius: 9px;
+  background: var(--soft);
+}
+.card-head h2 svg { box-sizing: content-box; padding: 6px; }
+.agenda .card-head h2 svg, .note-card .card-head h2 svg, .summary:nth-child(3) .summary-icon {
+  background: var(--warm-wash);
+  color: var(--apricot-ink);
+}
+.card-head > .small {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--card-wash);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.agent-status[data-live="true"]::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 1px;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.timer-card, .preview-face { box-shadow: inset 0 0 0 1px #e6d9fc36, var(--lift); }
+.timer-card .card-head h2 svg, .voice .card-head h2 svg { padding: 0; background: transparent; }
+.scenic::before, .preview-face::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 5% 0 30% 46%;
+  background: radial-gradient(ellipse 22% 2% at 22% 22%, #ffe8d967, transparent),
+    radial-gradient(ellipse 16% 1.2% at 29% 26%, #ffebdb5c, transparent),
+    radial-gradient(ellipse 18% 2.5% at 90% 39%, #fff0d956, transparent),
+    radial-gradient(ellipse 38% 16% at 65% 38%, #fff0d92e, transparent);
+}
+.digits { text-shadow: 0 2px 12px #2923412b; }
+.timer-state { box-shadow: inset 0 0 0 1px #f7e1ff33; }
+.timer-state[data-state="Running"]::before { background: #ffe1af; border-color: #ffe1af; }
+.timer-state[data-state="Paused"]::before { background: #c9c4ed; }
+.timer-state[data-state="Finished"]::before { background: #ffb6a7; }
+.timer-button { box-shadow: inset 0 1px #fff3, 0 3px 9px #30274a38; }
+
+.voice, [data-theme="dark"] .voice {
+  background-image: linear-gradient(135deg, var(--lavender), var(--card-wash));
+  border-color: var(--rule);
+}
+.signal-plot {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  height: 70px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid #554f80;
+  background-color: #38385e;
+  background-image: linear-gradient(0deg, #c8b9ef14 1px, transparent 1px),
+    linear-gradient(90deg, #c8b9ef14 1px, transparent 1px),
+    radial-gradient(ellipse at 68% 96%, #76658b, transparent 72%);
+  background-size: 16px 16px, 16px 16px, 100% 100%;
+  background-position: center;
+  box-shadow: inset 0 1px 5px #17193040;
+}
+.signal-plot::before {
+  content: "";
+  position: absolute;
+  inset: 0 7%;
+  background: linear-gradient(90deg, transparent 42%, #ffe6c315 49%, #ffe7c93d 50%, transparent 51%);
+  pointer-events: none;
+}
+.signal-plot::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px dashed #d0c4ef57;
+  z-index: -1;
+}
+.signal-plot .voice-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  color: #ddd2ff;
+}
+.signal-plot path:nth-child(n+8) { stroke: #f3c5b7; }
+.signal-plot path:nth-child(2n) { opacity: .7; }
+[data-theme="dark"] .signal-plot { background-color: #222337; border-color: #625974; }
+
+.day[aria-pressed="true"], .nav-group a[aria-current] { box-shadow: inset 0 1px var(--edge-light), 0 2px 6px #2823491f; }
+.day[aria-current="date"] b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rose-ink); }
+.day[aria-current="date"][aria-pressed="true"] b { text-decoration-color: currentColor; }
+.track i { box-shadow: 0 0 0 3px var(--soft); }
+.calendar-event .track i { border-color: var(--apricot-ink); background: var(--warm-wash); box-shadow: 0 0 0 3px var(--warm-wash); }
+.entry-top em { font-size: 10px; letter-spacing: .055em; text-transform: uppercase; }
+.calendar-event .entry-top em { color: var(--apricot-ink); }
+.priority { border: 1px solid var(--rule); border-radius: 99px; padding: 2px 7px; }
+.priority.high { background: var(--warm-wash); color: var(--rose-ink); }
+.metric svg {
+  background: repeating-linear-gradient(to top, var(--field-line) 0 1px, transparent 1px 9px);
+  border-bottom: 1px solid var(--field-line);
+}
+.metric b { font-variant-numeric: tabular-nums; }
+.summary-icon { box-shadow: inset 0 1px var(--edge-light); }
+.summary:nth-child(2) { background-image: linear-gradient(115deg, var(--surface) 56%, var(--card-wash)); }
+.note-card, [data-theme="dark"] .note-card {
+  background: repeating-linear-gradient(to bottom, transparent 0 23px, var(--field-line) 23px 24px) right 18px bottom 5px / 40% 78% no-repeat,
+    linear-gradient(115deg, var(--warm-wash), var(--surface));
+}
+@media (min-width: 861px) and (max-height: 850px) {
+  .tablet-view .mast { min-height: 92px; padding-block: 12px; }
+  .feature-row .timer-card { min-height: 203px; padding-block: 15px; }
+  .feature-row .voice { padding-block: 14px; }
+  .tablet-grid > .agenda, .bottom-row > .card { padding-block: 15px; }
+  .tablet-grid .task-row { min-height: 46px; padding-block: 1px; }
+  .tablet-grid .agenda-body { margin-top: 8px; }
+}
+@media (max-width: 630px) {
+  .clock-dial { display: none; }
+  .time-now { display: flex; flex-direction: column; align-items: end; gap: 3px; }
+  .signal-plot { grid-column: 2; grid-row: 1 / 3; margin: 0; height: 55px; border-radius: 9px; }
+  .voice-shortcuts { grid-column: 1 / -1; }
+  .time-now small { font-size: 9px; }
+  .priority { padding-inline: 5px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes drift-enter {
+    from { opacity: .55; transform: translateY(7px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes drift-haze {
+    to { transform: translate(4%, -3%) scale(1.05); opacity: .55; }
+  }
+  @keyframes drift-wave {
+    from { transform: scaleY(.82) translateY(1px); }
+    to { transform: scaleY(1.09) translateY(-1px); }
+  }
+  @keyframes drift-scan {
+    from { transform: translateX(-38%); opacity: .45; }
+    to { transform: translateX(40%); opacity: .9; }
+  }
+  @keyframes drift-beacon {
+    50% { box-shadow: 0 0 0 3px #ffe3b533; }
+  }
+  .view-arrival :is(.mast,.admin-mast,.feature-row,.agenda,.bottom-row,.extras,.summaries,.admin-board),
+  dialog[open] { animation: drift-enter .42s var(--ease-out) backwards; }
+  .view-arrival :is(.feature-row,.summaries) { animation-delay: 45ms; }
+  .view-arrival :is(.agenda,.admin-board) { animation-delay: 85ms; }
+  .view-arrival :is(.bottom-row,.extras) { animation-delay: 120ms; }
+  .scenic::before, .preview-face::before { animation: drift-haze 16s ease-in-out infinite alternate; }
+  .signal-plot .voice-wave { animation: drift-wave 5s ease-in-out infinite alternate; }
+  .signal-plot::before { animation: drift-scan 11s ease-in-out infinite alternate; }
+  .timer-state[data-state="Running"]::before { animation: drift-beacon 2.8s ease-in-out infinite; }
+  .btn, .icon, .day, .summary, .filters button, .nav-group a, .line-entry, .check span {
+    transition: transform .18s var(--ease-out), background-color .18s, border-color .18s, color .18s, box-shadow .18s;
+  }
+  .more svg, .summary > svg, .panel-shortcut svg { transition: transform .2s var(--ease-out); }
+  .btn:active, .icon:active, .day:active, .filters button:active { transform: scale(.97); }
+  .switch::before { transition: left .18s var(--ease-out); }
+  #notice.show { animation: drift-notice .2s ease-out; }
+  @keyframes drift-notice { from { opacity: 0; translate: 0 4px; } }
+  @media (hover: hover) {
+    .btn:hover, .summary:hover { transform: translateY(-2px); }
+    :is(.summary,.more,.panel-shortcut):hover > svg:last-child { transform: translateX(2px); }
+    .day:hover, .check:hover span { transform: translateY(-1px); }
+  }
+}

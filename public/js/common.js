@@ -1,4 +1,5 @@
 // Application wall time is independent of the browser/device timezone.
+const dashboardTimeFormatters = new Map();
 const DashboardTime = {
   zone: 'Africa/Cairo',
   serverOffsetMs: 0,
@@ -6,7 +7,13 @@ const DashboardTime = {
   now() { return Date.now() + this.serverOffsetMs; },
   setZone(zone) { if (zone) this.zone = zone; },
   parts(ms) {
-    return Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: this.zone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true }).formatToParts(new Date(ms)).map(p => [p.type, p.value]));
+    if (!dashboardTimeFormatters.has(this.zone)) {
+      dashboardTimeFormatters.set(this.zone, new Intl.DateTimeFormat('en-US', {
+        timeZone: this.zone, weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric',
+        hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+      }));
+    }
+    return Object.fromEntries(dashboardTimeFormatters.get(this.zone).formatToParts(new Date(ms)).map(p => [p.type, p.value]));
   },
   time(ms, seconds = false) { const p = this.parts(ms); return `${p.hour}:${p.minute}${seconds ? ':' + p.second : ''} ${p.dayPeriod}`; },
   date(ms) { const p = this.parts(ms); return `${p.day}-${p.month}-${p.year}`; },

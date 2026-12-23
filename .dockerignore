@@ -27,5 +27,6 @@ venv
 coverage
 *.log
 agent
+android
 test
 docs

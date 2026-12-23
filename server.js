@@ -8,8 +8,10 @@ const ics = require('./lib/ics');
 const { createStore } = require('./lib/storage');
 const time = require('./lib/time');
 const features = require('./lib/features');
+const { serveWakeModel } = require('./lib/wake-model');
+const { createLiveVoice } = require('./lib/live-voice');
 
-function createDashboard({ dataDir, fetchImpl = fetch, background = false, pcAllowIp = process.env.PC_ALLOW_IP || '192.168.50.2' } = {}) {
+function createDashboard({ dataDir, fetchImpl = fetch, background = false, pcAllowIp = process.env.PC_ALLOW_IP || '192.168.50.2', liveVoice } = {}) {
 
 // ---- Config ----
 const TIME_ZONE = process.env.APP_TIMEZONE || 'Africa/Cairo';
@@ -197,10 +199,31 @@ function adminAuth(req, res, next) {
   return res.status(401).json({ error: 'Login required' });
 }
 
+const voice = createLiveVoice({
+  app, dataDir: DATA_DIR, validToken,
+  options: liveVoice?.options || {
+    binary: process.env.DRIFT_CHATGPT_BINARY,
+    browserPath: process.env.DRIFT_VOICE_BROWSER,
+    sandboxPath: process.env.DRIFT_VOICE_SANDBOX,
+    profile: process.env.DRIFT_CHATGPT_PROFILE
+  },
+  createApp: liveVoice?.createApp,
+  createMedia: liveVoice?.createMedia
+});
+
 // ---- Static ----
+app.get(['/', '/index.html', '/admin', '/admin.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'drift.html'));
+});
+app.get(['/classic', '/classic/admin'], (req, res) => {
+  const page = req.path.toLowerCase().replace(/\/$/, '') === '/classic' ? 'index.html' : 'admin.html';
+  res.sendFile(path.join(__dirname, 'public', page));
+});
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+app.get('/voice-assets/vosk.js', (req, res) => res.sendFile(require.resolve('vosk-browser')));
+app.get('/voice-assets/wake-en-us-0.15.tar.gz', serveWakeModel(DATA_DIR, fetchImpl));
+app.get('/voice-assets/markdown-it.js', (req, res) => {
+  res.sendFile(path.join(path.dirname(require.resolve('markdown-it')), 'browser', 'markdown-it.umd.min.js'));
 });
 
 // ---- First-boot setup + login / logout / me ----
@@ -414,6 +437,19 @@ function routinesForClient() {
   })) }));
 }
 function broadcastRoutines() { broadcast('routines', routinesForClient()); }
+function editRoutineItems(items, previous, preserveCompletion) {
+  if (!Array.isArray(items) || items.length > 20) throw new Error('Use up to 20 checklist steps');
+  const existing = new Map(previous.map(item => [item.id, item]));
+  return items.map(item => {
+    if (typeof item?.text !== 'string' || !item.text.trim() || item.text.length > 120) {
+      throw new Error('Step text required, maximum 120 characters');
+    }
+    const saved = existing.get(item.id);
+    if (item.id !== undefined && !saved) throw new Error('Checklist changed. Reopen it and try again');
+    existing.delete(item.id);
+    return { id: saved?.id || crypto.randomUUID(), text: item.text.trim(), doneOn: preserveCompletion ? saved?.doneOn || null : null };
+  });
+}
 app.get('/api/note', (req, res) => res.json(db.note));
 app.post('/api/note', adminAuth, mutation(async (req, res) => {
   if (typeof req.body?.text !== 'string' || req.body.text.length > 1000) return res.status(400).json({ error: 'Note must be at most 1000 characters' });
@@ -426,22 +462,28 @@ app.post('/api/routines', adminAuth, mutation(async (req, res) => {
   if (typeof name !== 'string' || !name.trim() || name.length > 80) return res.status(400).json({ error: 'Name required, maximum 80 characters' });
   if (req.body.repeat !== undefined && !['daily', 'weekly'].includes(req.body.repeat)) return res.status(400).json({ error: 'Invalid repeat' });
   if (db.routines.length >= 10) return res.status(409).json({ error: 'Routine limit reached (10); delete one first' });
-  const routine = { id: crypto.randomUUID(), name: name.trim(), repeat: req.body.repeat === 'weekly' ? 'weekly' : 'daily', items: [] };
+  let items = [];
+  if (req.body.items !== undefined) {
+    try { items = editRoutineItems(req.body.items, [], false); }
+    catch (e) { return res.status(400).json({ error: e.message }); }
+  }
+  const routine = { id: crypto.randomUUID(), name: name.trim(), repeat: req.body.repeat === 'weekly' ? 'weekly' : 'daily', items };
   db.routines.push(routine); await saveDb(); broadcastRoutines(); res.json(routine);
 }));
 app.patch('/api/routines/:id', adminAuth, mutation(async (req, res) => {
   const routine = db.routines.find(r => r.id === req.params.id);
   if (!routine) return res.status(404).json({ error: 'Routine not found' });
   if (req.body.repeat !== undefined && !['daily', 'weekly'].includes(req.body.repeat)) return res.status(400).json({ error: 'Invalid repeat' });
-  if (req.body.name !== undefined) {
-    const name = req.body.name;
-    if (typeof name !== 'string' || !name.trim() || name.length > 80) return res.status(400).json({ error: 'Name required, maximum 80 characters' });
-    routine.name = name.trim();
+  const { name = routine.name, repeat = routine.repeat } = req.body;
+  if (req.body.name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 80)) {
+    return res.status(400).json({ error: 'Name required, maximum 80 characters' });
   }
-  if (req.body.repeat !== undefined) {
-    if (routine.repeat !== req.body.repeat) routine.items.forEach(item => { item.doneOn = null; });
-    routine.repeat = req.body.repeat;
-  }
+  let items = routine.items;
+  if (req.body.items !== undefined) {
+    try { items = editRoutineItems(req.body.items, items, repeat === routine.repeat); }
+    catch (e) { return res.status(400).json({ error: e.message }); }
+  } else if (repeat !== routine.repeat) items = items.map(item => ({ ...item, doneOn: null }));
+  Object.assign(routine, { name: req.body.name === undefined ? name : name.trim(), repeat, items });
   await saveDb(); broadcastRoutines(); res.json(routine);
 }));
 app.delete('/api/routines/:id', adminAuth, mutation(async (req, res) => {
@@ -553,9 +595,12 @@ app.patch('/api/timers/:id', adminAuth, mutation(async (req, res) => {
   if (b.action === 'restart' && (b.hours !== undefined || b.mins !== undefined)) {
     try { time.duration(b); } catch(e) { return res.status(400).json({ error: e.message }); }
   }
-  if (b.targetAt !== undefined) {
+  if (b.targetAt !== undefined || b.atTime !== undefined) {
     let target;
-    try { target = features.dueAt(b.targetAt, TIME_ZONE); if (!Number.isFinite(target) || target <= Date.now() || !Number.isFinite(new Date(target).getTime())) throw new Error('Choose a future end time'); }
+    try {
+      target = b.atTime !== undefined ? time.nextClock(b.atTime, TIME_ZONE) : features.dueAt(b.targetAt, TIME_ZONE);
+      if (!Number.isFinite(target) || target <= Date.now() || !Number.isFinite(new Date(target).getTime())) throw new Error('Choose a future end time');
+    }
     catch (e) { return res.status(400).json({ error: e.message }); }
     t.targetAt = target; t.pausedLeftSec = null; t.createdAt = Date.now(); t.done = false;
     if (t.type === 'short') t.durationSec = Math.round((target - t.createdAt) / 1000);
@@ -571,6 +616,10 @@ app.patch('/api/timers/:id', adminAuth, mutation(async (req, res) => {
     catch (e) { return res.status(400).json({ error: e.message }); }
     t.pausedLeftSec = null;
   } else if (b.action === 'reset') {
+    if (b.mins !== undefined) {
+      try { t.durationSec = time.duration(b); }
+      catch (e) { return res.status(400).json({ error: e.message }); }
+    }
     t.targetAt = null; t.pausedLeftSec = null; t.done = false;
   } else if (b.action === 'restart' && t.targetAt == null && t.pausedLeftSec == null) {
     // re-arm a finished short with its original duration when known
@@ -772,12 +821,15 @@ function startBackground() {
   every(refreshCalendar, 10 * 60000);
   every(() => { for (const res of sseClients) res.write(': heartbeat\n\n'); }, 25000);
 }
-function stopBackground() { for (const timer of intervals.splice(0)) clearInterval(timer); for (const res of sseClients) res.end(); sseClients.clear(); }
+function stopBackground() { for (const timer of intervals.splice(0)) clearInterval(timer); for (const res of sseClients) res.end(); sseClients.clear(); voice.close(); }
 if (background) startBackground();
-return { app, ready, startBackground, stopBackground };
+return { app, ready, startBackground, stopBackground, attachVoice: voice.attach };
 }
 module.exports = { createDashboard };
 if (require.main === module) {
   const dashboard = createDashboard({ background: true });
-  dashboard.ready.then(() => dashboard.app.listen(process.env.PORT || 1200, '0.0.0.0', () => console.log('tablet-dashboard listening on port ' + (process.env.PORT || 1200)))).catch(e => { console.error(e.message); process.exitCode = 1; dashboard.stopBackground(); });
+  dashboard.ready.then(() => {
+    const listener = dashboard.app.listen(process.env.PORT || 1200, '0.0.0.0', () => console.log('tablet-dashboard listening on port ' + (process.env.PORT || 1200)));
+    dashboard.attachVoice(listener);
+  }).catch(e => { console.error(e.message); process.exitCode = 1; dashboard.stopBackground(); });
 }
